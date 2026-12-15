@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PakkaPay: the counter that only says "received" when it's real</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img class="brand-mark" src="logo.svg" alt="" width="40" height="40">
+    <span class="brand-name">PakkaPay</span>
+  </div>
+  <div class="top-meta">
+    <span class="pill" id="network">Stellar Testnet</span>
+    <span class="seller" id="seller" title="Your receiving wallet"></span>
+    <label class="toggle"><input type="checkbox" id="sound" checked> Speak payments</label>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="till" aria-labelledby="till-h">
+    <h1 id="till-h">New sale</h1>
+    <div class="setup" id="setup" hidden>
+      <strong>One step left.</strong>
+      Copy <code>.env.example</code> to <code>.env</code>, paste your Stellar testnet address (starts with G) after
+      <code>SELLER_PUBLIC_KEY=</code>, then restart with <code>npm start</code>.
+    </div>
+    <div class="field">
+      <label for="amount">Amount</label>
+      <div class="amount-row">
+        <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="20">
+        <div class="seg" role="group" aria-label="Asset">
+          <button type="button" class="on" data-asset="XLM" aria-pressed="true">XLM</button>
+          <button type="button" data-asset="USDC" aria-pressed="false">USDC</button>
+        </div>
+      </div>
+      <p class="hint" id="form-error" role="alert"></p>
+    </div>
+    <button class="primary" id="create" type="button">Show payment code</button>
+
+    <h2>Recent sales</h2>
+    <ul class="recent" id="recent"><li class="empty">No sales yet. Enter an amount to start.</li></ul>
+  </section>
+
+  <section class="display idle" id="display" aria-live="polite">
+    <div class="display-idle" id="d-idle">
+      <p class="big-quiet">Waiting for the next sale</p>
+      <p>Enter an amount on the left. The customer scans the code and pays. This screen turns green only when the money has really arrived on Stellar.</p>
+    </div>
+
+    <div class="display-live" id="d-live" hidden>
+      <div class="qr-wrap" id="qr-wrap">
+        <img id="qr" alt="Payment code for the customer to scan" width="260" height="260">
+      </div>
+      <div class="live-info">
+        <p class="status-line" id="status-line">Waiting for payment</p>
+        <p class="amount-big" id="amount-big"></p>
+        <p class="order-line"><span id="order-id"></span> <span id="countdown" class="countdown"></span></p>
+        <ul class="alerts" id="alerts"></ul>
+        <p class="net-error" id="net-error" hidden></p>
+        <details class="manual">
+          <summary>Wallet won't scan? Pay by hand</summary>
+          <dl>
+            <dt>Address</dt><dd class="copy" id="m-addr" tabindex="0"></dd>
+            <dt>Amount</dt><dd class="copy" id="m-amount" tabindex="0"></dd>
+            <dt>Memo (required)</dt><dd class="copy" id="m-memo" tabindex="0"></dd>
+          </dl>
+          <p class="hint">Click a value to copy it. A payment without the exact memo is not counted.</p>
+        </details>
+        <a class="tx-link" id="tx-link" href="#" target="_blank" rel="noopener" hidden>See it on the Stellar explorer</a>
+        <button class="ghost" id="new-sale" type="button" hidden>Next sale</button>
+      </div>
+    </div>
+
+    <div class="paid-burst" id="paid-burst" aria-hidden="true">
+      <svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" stroke-width="6"/><path d="M34 62 l18 18 l34 -38" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" class="tick"/></svg>
+    </div>
+  </section>
+
+  <section class="cheat" aria-labelledby="cheat-h">
+    <h2 id="cheat-h">Customer showing a receipt?</h2>
+    <p>Paste the transaction ID from their screenshot. We look it up on Stellar, so an edited or made-up screenshot can't fool you.</p>
+    <div class="cheat-row">
+      <input id="tx-input" autocomplete="off" spellcheck="false" placeholder="64-character transaction ID" aria-label="Transaction ID">
+      <button class="primary" id="check" type="button">Check receipt</button>
+    </div>
+    <div class="verdict" id="verdict" role="status" hidden></div>
+  </section>
+</main>
+
+<footer class="foot">Testnet demo for Stellar Hacks: Full Orbit. Play money only.</footer>
+<script src="app.js"></script>
+</body>
+</html>

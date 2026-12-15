@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="PakkaPay logo">
+<circle cx="128" cy="128" r="120" fill="#0a4d3a"/>
+<circle cx="128" cy="128" r="104" fill="none" stroke="#0e6a50" stroke-width="4"/>
+<path d="M176.2 79.6 A22 22 0 0 1 190.0 99.2" fill="none" stroke="#f2a516" stroke-width="9" stroke-linecap="round" opacity="1"/><path d="M181.9 65.7 A37 37 0 0 1 205.0 98.7" fill="none" stroke="#f2a516" stroke-width="9" stroke-linecap="round" opacity="0.78"/><path d="M187.5 51.8 A52 52 0 0 1 220.0 98.2" fill="none" stroke="#f2a516" stroke-width="9" stroke-linecap="round" opacity="0.55"/>
+<path d="M68 136 L108 176 L168 100" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

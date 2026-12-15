@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PakkaPay: a payment screenshot can be faked, the blockchain can't</title>
+<meta name="description" content="PakkaPay is a talking cash counter for sellers who accept stablecoins and XLM. It turns green only when the money has really landed on Stellar.">
+<link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+<style>
+:root{--ground:#e8eee4;--panel:#fbfdf8;--ink:#10231b;--muted:#55675d;--line:#c9d5c8;--deep:#0a4d3a;--deep2:#0e6a50;--wait:#f2a516;--bad:#b3261e;--badbg:#fbe9e7;
+--font:"Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.6}
+a{color:var(--deep)}:focus-visible{outline:3px solid var(--deep2);outline-offset:2px}
+code{background:#dfe8da;padding:1px 6px;border-radius:6px;font-size:.9em}
+.wrap{max-width:1120px;margin:0 auto;padding:0 clamp(16px,4vw,32px)}
+nav{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:16px 0}
+nav .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:700;font-size:22px}
+nav .brand img{width:40px;height:40px}
+nav ul{display:flex;flex-wrap:wrap;gap:6px 20px;list-style:none;margin:0;padding:0;font-size:15px}
+nav ul a{text-decoration:none;color:var(--muted)}nav ul a:hover{color:var(--ink)}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(24px,4vw,56px);align-items:center;padding:clamp(24px,5vw,56px) 0}
+h1{font-size:clamp(34px,5vw,58px);line-height:1.04;letter-spacing:-.03em;margin:0 0 18px}
+.lead{font-size:clamp(18px,2vw,21px);color:#2b3d34;max-width:46ch;margin:0 0 24px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-block;padding:13px 20px;border-radius:12px;font-weight:700;text-decoration:none;border:2px solid var(--deep)}
+.btn.main{background:var(--deep);color:#fff}.btn.main:hover{background:var(--deep2)}
+.btn.alt{color:var(--deep)}.btn.alt:hover{background:#dbe7d8}
+.badge{display:inline-block;margin:0 0 16px;padding:3px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:14px;color:var(--muted)}
+
+/* simulated counter */
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+.screen{border-radius:14px;border:2px solid var(--line);background:#fff;min-height:250px;padding:20px;display:grid;align-content:center;gap:4px;transition:background .3s,color .3s,border-color .3s}
+.screen.wait{border-color:var(--wait)}
+.screen.paid{background:var(--deep);border-color:var(--deep);color:#fff}
+.screen.alert{border-color:var(--bad)}
+.s-status{font-weight:700;font-size:19px;margin:0}
+.s-amount{font-size:clamp(42px,7vw,68px);font-weight:800;line-height:1;letter-spacing:-.03em;margin:4px 0}
+.s-order{margin:0;color:var(--muted);font-size:15px}.screen.paid .s-order{color:#bfe3d3}
+.s-note{margin:8px 0 0;padding:10px 12px;border-radius:8px;font-weight:600;font-size:15px;display:none}
+.s-note.show{display:block}.s-note.bad{background:var(--badbg);color:var(--bad);border-left:6px solid var(--bad)}
+.s-note.warn{background:#fdebc4;color:#7a5200;border-left:6px solid var(--wait)}
+.s-note.good{background:#d3eadf;color:var(--deep);border-left:6px solid var(--deep)}
+.screen.paid .s-note.good{background:#0e6a50;color:#fff;border-left-color:#fff}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--wait);margin-right:10px;animation:blink 1s infinite alternate}
+@keyframes blink{to{opacity:.25}}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.controls button{flex:1 1 auto;padding:9px 12px;border-radius:10px;border:2px solid var(--line);background:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.controls button:hover{border-color:var(--deep2)}
+.controls .go{background:var(--deep);border-color:var(--deep);color:#fff;flex-basis:100%}
+.sim{font-size:13px;color:var(--muted);margin:10px 2px 0}
+
+section{padding:clamp(32px,5vw,60px) 0}
+h2{font-size:clamp(26px,3.4vw,38px);line-height:1.1;letter-spacing:-.02em;margin:0 0 16px}
+h3{margin:0 0 6px;font-size:19px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card p{margin:0;color:#2b3d34}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:48px 1fr;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--deep);color:#fff;font-weight:700}
+.steps p{margin:0}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#dfe8da;font-weight:700}tr:last-child td{border-bottom:0}
+.scroll{overflow-x:auto}.ok{color:var(--deep);font-weight:700}.no{color:var(--bad);font-weight:700}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:22px}
+.shots figure{margin:0}.shots img{width:100%;height:auto;border-radius:12px;border:1px solid var(--line);display:block}
+.shots figcaption{font-size:14px;color:var(--muted);margin-top:6px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700}details p{margin:10px 0 0;color:#2b3d34}
+.status{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.status ul{margin:8px 0 0;padding-left:20px}
+pre{background:#10231b;color:#e8f2ea;border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:14px;line-height:1.55}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:15px;display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between}
+@media(max-width:820px){.hero{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Main">
+  <a class="brand" href="#top"><img src="logo-mark.svg" alt="">PakkaPay</a>
+  <ul>
+    <li><a href="#problem">The problem</a></li><li><a href="#how">How it works</a></li>
+    <li><a href="#checks">What it rejects</a></li><li><a href="#proof">Proof on Stellar</a></li>
+    <li><a href="#faq">FAQ</a></li><li><a href="https://github.com/Hajrajadoon/pakkapay">GitHub</a></li>
+  </ul>
+</nav>
+
+<header class="hero" id="top">
+  <div>
+    <span class="badge">Stellar Hacks: Full Orbit · runs on testnet</span>
+    <h1>A payment screenshot can be faked. The blockchain can't.</h1>
+    <p class="lead">PakkaPay is a talking cash counter for sellers who accept stablecoins and XLM. It shows a one-time payment code for each sale and turns green only when the money has really landed on Stellar.</p>
+    <div class="cta">
+      <a class="btn main" href="#demo">Try the counter</a>
+      <a class="btn alt" href="#proof">See real transactions</a>
+      <a class="btn alt" href="https://github.com/Hajrajadoon/pakkapay">View the code</a>
+    </div>
+  </div>
+
+  <div class="demo" id="demo">
+    <div class="screen" id="screen" aria-live="polite">
+      <p class="s-status" id="s-status">Ready for the next sale</p>
+      <p class="s-amount" id="s-amount">5 XLM</p>
+      <p class="s-order" id="s-order">PKP-7K2D91AC</p>
+      <p class="s-note" id="s-note"></p>
+    </div>
+    <div class="controls">
+      <button class="go" id="b-start" type="button">Start a 5 XLM sale</button>
+      <button type="button" data-act="real" disabled>Customer pays 5 XLM</button>
+      <button type="button" data-act="under" disabled>Pays only 3</button>
+      <button type="button" data-act="memo" disabled>Wrong memo</button>
+      <button type="button" data-act="old" disabled>Old receipt</button>
+      <button type="button" data-act="fake" disabled>Made-up receipt</button>
+    </div>
+    <p class="sim">Simulated in your browser to show the idea. The real counter checks Stellar testnet: see the <a href="#proof">proof</a>.</p>
+  </div>
+</header>
+
+<section id="problem">
+  <h2>The problem: "payment successful" is just a picture</h2>
+  <div class="cols">
+    <div class="card"><h3>The seller can't check fast</h3><p>A customer shows a green "payment successful" screen. The seller is busy, the queue is long, and the goods are handed over. Checking the real balance takes longer than anyone has.</p></div>
+    <div class="card"><h3>The picture is easy to fake</h3><p>Screenshots can be edited, old ones can be shown again, and spoof apps can imitate a bank app. Fake-screenshot fraud is widely reported by payment companies (<a href="https://www.cashfree.com/blog/fake-payment-screenshot-scams/">example</a>).</p></div>
+    <div class="card"><h3>The seller carries the loss</h3><p>When the money never arrives, the shop or the freelancer loses the goods or the work. Small sellers have the least room to absorb it.</p></div>
+  </div>
+  <p style="margin-top:18px"><strong>PakkaPay's answer:</strong> stop trusting the customer's screen. Trust the ledger. Every sale gets its own code and memo, and the counter only says "received" when a matching payment is on Stellar.</p>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><p><strong>The seller enters an amount.</strong> PakkaPay creates a one-time order with its own memo and a 10-minute timer, and shows a payment QR code.</p></li>
+    <li><p><strong>The customer pays.</strong> From any Stellar wallet: scan the code, or send the amount with the memo.</p></li>
+    <li><p><strong>PakkaPay watches Stellar.</strong> It looks at the seller's wallet on the network and compares each payment with the order: memo, asset, amount, time, and whether it was used before.</p></li>
+    <li><p><strong>The screen tells the truth.</strong> Exact match: it turns green and speaks "Payment received". Anything else: a clear red reason, and the sale stays unpaid.</p></li>
+  </ol>
+</section>
+
+<section id="checks">
+  <h2>What it rejects</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>What the customer tries</th><th>What PakkaPay does</th></tr></thead>
+    <tbody>
+      <tr><td>Pays less than the price</td><td class="no">Rejected, with "Received 3 XLM, but 5 is required"</td></tr>
+      <tr><td>Pays without the order's memo</td><td class="no">Ignored: not counted</td></tr>
+      <tr><td>Pays in a different asset or from a fake issuer</td><td class="no">Rejected as the wrong asset</td></tr>
+      <tr><td>Shows an old payment again</td><td class="no">Rejected: already used or older than the order</td></tr>
+      <tr><td>Shows a made-up transaction ID</td><td class="no">Receipt check: "No such transaction. This receipt is fake."</td></tr>
+      <tr><td>Pays someone else's wallet</td><td class="no">Receipt check: "Real transaction, but it did not pay you."</td></tr>
+      <tr><td>Pays the exact amount with the right memo</td><td class="ok">Accepted: green screen and voice</td></tr>
+      <tr><td>Pays a little extra</td><td class="ok">Accepted and flagged as extra</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="proof">
+  <h2>Proof: real transactions on Stellar testnet</h2>
+  <p>These were made on 15 December 2026, during the hackathon, with the demo buyer script. Each link opens the public record. The seller wallet is <a href="https://stellar.expert/explorer/testnet/account/GCCTLMKTEM36WOFT4ERIQXPPG4IPPHNMZNJTXSZXU35CA66MKP3MEEBE"><code>GCCTLM…3MEEBE</code></a>.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Order</th><th>Payment</th><th>Result</th><th>Transaction</th></tr></thead>
+    <tbody>
+      <tr><td>PKP-D433A211</td><td>5 XLM, correct memo</td><td class="ok">Accepted</td><td><a href="https://stellar.expert/explorer/testnet/tx/cc64e51090415470fd1ed74903fac0d2cf2f35f9b9f8c7f42c4f86c9e98cd173">cc64e510…cd173</a></td></tr>
+      <tr><td>PKP-6068801A</td><td>3 XLM for a 6 XLM sale</td><td class="no">Rejected: underpaid</td><td><a href="https://stellar.expert/explorer/testnet/tx/9a689695e6405a1f393d39b4ae0a91d1dc0061d0a30de7c6bc29644d94e2135b">9a689695…2135b</a></td></tr>
+      <tr><td>PKP-6068801A</td><td>6 XLM, wrong memo</td><td class="no">Ignored</td><td><a href="https://stellar.expert/explorer/testnet/tx/84b00701852befabac15868591e57f7947f41bbdf3e8111bb822c7d335243d80">84b00701…43d80</a></td></tr>
+      <tr><td>PKP-6068801A</td><td>6 XLM, correct memo</td><td class="ok">Accepted</td><td><a href="https://stellar.expert/explorer/testnet/tx/92c9789da5031571eccdbbf20a3a339a2b36f6864a236845432e647bea5a4f2a">92c9789d…a4f2a</a></td></tr>
+    </tbody>
+  </table></div>
+  <div class="shots">
+    <figure><img src="screenshot-rejected.png" alt="PakkaPay counter showing a red warning: received 3 XLM but 6 is required" loading="lazy"><figcaption>The underpayment above, rejected live.</figcaption></figure>
+    <figure><img src="screenshot-received.png" alt="PakkaPay counter turned green showing Received 6 XLM" loading="lazy"><figcaption>The correct payment: the counter turns green.</figcaption></figure>
+  </div>
+</section>
+
+<section id="who">
+  <h2>Who it is for</h2>
+  <div class="cols">
+    <div class="card"><h3>Online sellers</h3><p>Instagram and WhatsApp shops that take stablecoin or XLM and ship after payment.</p></div>
+    <div class="card"><h3>Freelancers</h3><p>Anyone who delivers work after "I have paid" and wants proof that doesn't rely on a screenshot.</p></div>
+    <div class="card"><h3>Market stalls and event tables</h3><p>Fast counter sales where the seller needs a clear, loud yes or no.</p></div>
+  </div>
+</section>
+
+<section id="faq">
+  <h2>FAQ</h2>
+  <details><summary>Is this using real money?</summary><p>No. This version runs on Stellar testnet, where the money is free play money. The same checks work on mainnet, but that is not turned on.</p></details>
+  <details><summary>Does the customer need a special app?</summary><p>No. Any wallet that can send a Stellar payment works. The customer sends the amount to the seller's address with the order's memo. Wallets that understand payment links can open it from the QR code.</p></details>
+  <details><summary>How is the transaction checked?</summary><p>PakkaPay reads the seller's recent payments from Stellar's public Horizon server and matches them to the order. It never needs the seller's private key.</p></details>
+  <details><summary>What if a customer sends the right amount but forgets the memo?</summary><p>The counter does not count it, because it cannot tell which sale it belongs to. The seller can still look up the transaction ID with the receipt check.</p></details>
+  <details><summary>What is the receipt check?</summary><p>The seller pastes the transaction ID from a customer's screenshot. PakkaPay looks it up on Stellar and says whether it is fake, failed, paid to someone else, already used, or genuine.</p></details>
+  <details><summary>Why Stellar?</summary><p>Payments settle in seconds, fees are tiny, stablecoins like USDC live there, and every payment is public, so it can be verified by anyone.</p></details>
+  <details><summary>What isn't finished yet?</summary><p>See the status below. We list what is built and what is still planned, so nothing here is claimed that you cannot check.</p></details>
+</section>
+
+<section id="status">
+  <h2>Status, honestly</h2>
+  <div class="status">
+    <div class="card"><h3>Built and working</h3><ul>
+      <li>One-time payment QR and memo per sale</li>
+      <li>Real payment detection on Stellar testnet</li>
+      <li>Strict checks and red rejection reasons</li>
+      <li>Voice announcement (English)</li>
+      <li>Receipt check for transaction IDs</li>
+      <li>Demo buyer with cheat modes, and automated tests</li>
+    </ul></div>
+    <div class="card"><h3>Still to come</h3><ul>
+      <li>Soroban smart contract that records each order on-chain</li>
+      <li>Urdu voice and a larger soundbox mode</li>
+      <li>Live USDC test on testnet</li>
+      <li>A hosted version of the counter</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="run">
+  <h2>Run it yourself</h2>
+  <pre><code>git clone https://github.com/Hajrajadoon/pakkapay.git
+cd pakkapay
+npm install
+copy .env.example .env      # set SELLER_PUBLIC_KEY=G... (your testnet address)
+npm start                   # http://localhost:3000</code></pre>
+  <p>Full steps, including the demo buyer, are in the <a href="https://github.com/Hajrajadoon/pakkapay#readme">README</a>.</p>
+</section>
+
+<footer>
+  <span>PakkaPay · testnet demo for Stellar Hacks: Full Orbit · MIT licence</span>
+  <span>Built by <a href="https://github.com/Hajrajadoon">Hajrajadoon</a></span>
+</footer>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var screen=$('screen'),st=$('s-status'),note=$('s-note'),amt=$('s-amount');
+  var btns=document.querySelectorAll('.controls [data-act]');
+  var timer=null,active=false;
+  function setNote(kind,text){note.className='s-note'+(kind?' show '+kind:'');note.textContent=text||''}
+  function enable(on){btns.forEach(function(b){b.disabled=!on})}
+  function waiting(){screen.className='screen wait';st.textContent='';var d=document.createElement('span');d.className='dot';st.appendChild(d);st.appendChild(document.createTextNode('Waiting for payment'))}
+  function reset(){clearTimeout(timer);active=false;screen.className='screen';st.textContent='Ready for the next sale';amt.textContent='5 XLM';setNote('');enable(false);$('b-start').textContent='Start a 5 XLM sale'}
+  $('b-start').addEventListener('click',function(){
+    reset();active=true;waiting();enable(true);this.textContent='Start over';
+  });
+  var acts={
+    real:function(){clearTimeout(timer);waiting();setNote('');timer=setTimeout(function(){
+      screen.className='screen paid';st.textContent='Received';amt.textContent='5 XLM';setNote('good','Matched on Stellar: right memo, right amount.');enable(false);
+      try{if(window.speechSynthesis){var u=new SpeechSynthesisUtterance('Payment received. 5 lumens.');u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}}catch(e){}
+    },900)},
+    under:function(){screen.className='screen alert';st.textContent='Payment rejected. Still waiting for the right one';setNote('bad','Not accepted: received 3.0000000 XLM, but 5.0000000 is required.')},
+    memo:function(){waiting();setNote('warn','Nothing happens. A payment without this sale\u2019s memo is not counted.')},
+    old:function(){setNote('bad','Genuine payment of 5 XLM, but it was already counted for order PKP-D433A211. Do not accept it again.')},
+    fake:function(){setNote('bad','No transaction with this ID exists on Stellar testnet. This receipt is fake.')}
+  };
+  btns.forEach(function(b){b.addEventListener('click',function(){if(active)acts[b.getAttribute('data-act')]()})});
+  reset();
+})();
+</script>
+</body>
+</html>
