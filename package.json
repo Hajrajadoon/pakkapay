@@ -14,7 +14,10 @@
     "pay": "node scripts/pay.js",
     "registrar:create": "node scripts/create-registrar.js",
     "contract:set": "node scripts/set-contract.js",
-    "contract:check": "node scripts/check-contract.js"
+    "contract:check": "node scripts/check-contract.js",
+    "buyer:usdc": "node scripts/buyer-usdc.js",
+    "pkrc:setup": "node scripts/pkrc-setup.js",
+    "seller:demo": "node scripts/seller-demo.js"
   },
   "license": "MIT",
   "dependencies": {

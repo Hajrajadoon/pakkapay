@@ -1,8 +1,9 @@
 // Demo buyer: pays the newest pending order from your counter, or cheats on purpose.
-//   npm run pay                       pays the exact amount (a real payment)
-//   npm run pay -- --cheat underpay   pays half the amount
-//   npm run pay -- --cheat wrongmemo  pays the right amount with a made-up memo
-//   npm run pay -- --cheat wrongwallet pays someone else (yourself) instead of the seller
+//   npm run pay                          pays the exact amount (a real payment)
+//   npm run pay -- --cheat underpay      pays half the amount
+//   npm run pay -- --cheat wrongmemo     right amount, made-up memo
+//   npm run pay -- --cheat wrongwallet   pays someone else (yourself) instead of the seller
+//   npm run pay -- --cheat wrongasset    pays XLM for a USDC or PKRC sale
 import { Horizon, Keypair, Networks } from '@stellar/stellar-sdk';
 import { loadConfig } from '../src/config.js';
 import { buildPaymentTransaction } from '../src/buyer.js';
@@ -12,8 +13,8 @@ const config = loadConfig();
 const args = process.argv.slice(2);
 const cheatIdx = args.indexOf('--cheat');
 const cheat = cheatIdx >= 0 ? args[cheatIdx + 1] : null;
-if (cheat && !['underpay', 'wrongmemo', 'wrongwallet'].includes(cheat)) {
-  console.error('Unknown cheat. Use: underpay, wrongmemo or wrongwallet.');
+if (cheat && !['underpay', 'wrongmemo', 'wrongwallet', 'wrongasset'].includes(cheat)) {
+  console.error('Unknown cheat. Use: underpay, wrongmemo, wrongwallet or wrongasset.');
   process.exit(1);
 }
 
@@ -37,27 +38,51 @@ if (!order) {
   console.error('No pending order. Create one on the counter screen first.');
   process.exit(1);
 }
-if (order.asset.issuer) {
-  console.error('The demo buyer only holds XLM. Create the order in XLM, or pay USDC from your own wallet.');
-  process.exit(1);
-}
 
 let amount = order.amount;
 let memo = order.memo;
 let destination = order.seller;
+let payAsset = order.asset;
 if (cheat === 'underpay') amount = fromStroops(toStroops(order.amount) / 2n || 1n);
 if (cheat === 'wrongmemo') memo = 'PKP-FAKE0000';
 if (cheat === 'wrongwallet') destination = buyer.publicKey();
+if (cheat === 'wrongasset') {
+  if (!order.asset.issuer) {
+    console.error('wrongasset needs a USDC or PKRC sale (it pays XLM instead). Create a USDC or PKRC sale first.');
+    process.exit(1);
+  }
+  payAsset = { code: 'XLM', issuer: null };
+}
 
-console.log(`Order ${order.id}: paying ${amount} XLM${cheat ? ` (cheat: ${cheat})` : ''}...`);
 const server = new Horizon.Server(config.horizonUrl);
+let account;
 try {
-  const account = await server.loadAccount(buyer.publicKey());
+  account = await server.loadAccount(buyer.publicKey());
+} catch {
+  console.error('Could not load the demo buyer account. Check your internet connection, or run: npm run buyer:create');
+  process.exit(1);
+}
+
+if (payAsset.issuer) {
+  const setup = payAsset.code === 'PKRC' ? 'npm run pkrc:setup' : 'npm run buyer:usdc';
+  const bal = account.balances.find((b) => b.asset_code === payAsset.code && b.asset_issuer === payAsset.issuer);
+  if (!bal) {
+    console.error(`The demo buyer has no ${payAsset.code} trustline yet. Run: ${setup}`);
+    process.exit(1);
+  }
+  if (toStroops(bal.balance) < toStroops(amount)) {
+    console.error(`The demo buyer has only ${bal.balance} ${payAsset.code} but needs ${amount}. ${payAsset.code === 'USDC' ? 'Fund it with test USDC (see the README).' : 'Run: ' + setup}`);
+    process.exit(1);
+  }
+}
+
+console.log(`Order ${order.id}: paying ${amount} ${payAsset.code}${cheat ? ` (cheat: ${cheat})` : ''}...`);
+try {
   const tx = buildPaymentTransaction({
     keypair: buyer,
     sequence: account.sequenceNumber(),
     destination,
-    asset: order.asset,
+    asset: payAsset,
     amount,
     memo,
     networkPassphrase: Networks.TESTNET,
@@ -67,6 +92,13 @@ try {
   console.log('Explorer:', config.explorerTxUrl + result.hash);
 } catch (err) {
   const codes = err?.response?.data?.extras?.result_codes;
-  console.error('Payment failed:', codes ? JSON.stringify(codes) : err.message);
+  const ops = codes?.operations || [];
+  if (ops.includes('op_no_trust')) {
+    console.error(`Payment failed: the receiving wallet has no ${payAsset.code} trustline. In your wallet (Varial) choose Add token and add ${payAsset.code} with issuer ${payAsset.issuer}.`);
+  } else if (ops.includes('op_underfunded')) {
+    console.error(`Payment failed: not enough ${payAsset.code} in the demo buyer account.`);
+  } else {
+    console.error('Payment failed:', codes ? JSON.stringify(codes) : err.message);
+  }
   process.exit(1);
 }

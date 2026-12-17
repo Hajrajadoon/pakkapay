@@ -41,10 +41,15 @@ export function createHorizon({ baseUrl, fetchImpl = fetch }) {
     return records;
   }
 
+  // The account record (balances, trustlines). Null if the account does not exist yet.
+  async function account(id) {
+    return getJson(`/accounts/${id}`);
+  }
+
   async function transactionPayments(hash) {
     const data = await getJson(`/transactions/${hash}/payments`);
     return data?._embedded?.records || [];
   }
 
-  return { recentPayments, transaction, transactionPayments };
+  return { recentPayments, transaction, transactionPayments, account };
 }

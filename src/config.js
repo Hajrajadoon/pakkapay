@@ -14,11 +14,14 @@ export function loadConfig(overrides = {}) {
     explorerTxUrl: 'https://stellar.expert/explorer/testnet/tx/',
     dataFile: 'data/db.json',
     sorobanRpcUrl: (env.SOROBAN_RPC_URL || 'https://soroban-testnet.stellar.org').replace(/\/+$/, ''),
+    pkrcIssuer: (env.PKRC_ISSUER || '').trim(),
+    mainnetPkrcIssuer: 'GAWW74Z6IXH7SWOHDQH25NDDYHIQEPFBO2ZUVUABBV5K6GQW2TVIM4GJ',
     contractId: (env.CONTRACT_ID || '').trim(),
     registrarSecret: (env.REGISTRAR_SECRET || '').trim(),
     explorerContractUrl: 'https://stellar.expert/explorer/testnet/contract/',
     ...overrides,
   };
   cfg.sellerValid = StrKey.isValidEd25519PublicKey(cfg.sellerPublicKey);
+  cfg.pkrcValid = StrKey.isValidEd25519PublicKey(cfg.pkrcIssuer);
   return cfg;
 }

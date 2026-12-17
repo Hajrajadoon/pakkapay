@@ -14,7 +14,7 @@
 ![Stellar](https://img.shields.io/badge/Stellar-testnet-0e6a50?style=for-the-badge)
 ![Node](https://img.shields.io/badge/Node.js-20%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
 ![Soroban](https://img.shields.io/badge/Soroban-SDK%2030-6e56cf?style=for-the-badge)
-![Tests](https://img.shields.io/badge/tests-49%20passing-2ea44f?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-55%20passing-2ea44f?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)
 
 <br />
@@ -105,7 +105,7 @@ The website's counter is a **browser simulation** so anyone can try the idea wit
 
 ## Proof: Real Transactions on Stellar Testnet
 
-These were made on **15 December 2026**, during the hackathon, with the built-in demo buyer (`npm run pay`). Each hash opens the public record on Stellar Expert.
+These were made on **15 and 17 December 2026**, during the hackathon, with the built-in demo buyer (`npm run pay`). Each hash opens the public record on Stellar Expert.
 
 | # | Order | What the buyer did | Result | Transaction |
 |:-:|---|---|:-:|---|
@@ -115,6 +115,8 @@ These were made on **15 December 2026**, during the hackathon, with the built-in
 | 4 | `PKP-6068801A` | Paid 6 XLM with the right memo | ✅ accepted | [`92c9789d…a4f2a`](https://stellar.expert/explorer/testnet/tx/92c9789da5031571eccdbbf20a3a339a2b36f6864a236845432e647bea5a4f2a) |
 
 Order `PKP-6068801A` stayed unpaid through the two bad payments and turned green only on the third, correct one.
+
+**On-chain receipt (17 December 2026).** Order `PKP-82A25E63` was paid with 5 XLM ([`7e805101…03cde`](https://stellar.expert/explorer/testnet/tx/7e805101998db96030dffcd2ce6fe57db521f750fd9652f257ff73985c703cde)). The counter then called the contract, which stored the receipt: [`38e933f6…3a269`](https://stellar.expert/explorer/testnet/tx/38e933f6b4de6dbd5e30068baa613cb9b7d3a6ee19d9045cab8148c2fb53a269) is the `record_payment("PKP-82A25E63", …, 50000000, "XLM")` call, visible on the [contract page](https://stellar.expert/explorer/testnet/contract/CBEY67DWMKM5J5XSAHRJPP2DHJIW7Z4YCR62J66TKDL3STYJZITID4V3). The contract was created on 17 December 2026 at 06:59 UTC by the GitHub Actions deploy workflow, with the registrar `GA2HS2WK…E7BOF` as its admin.
 
 <div align="center">
 <img src="docs/screenshot-rejected.png" alt="PakkaPay counter showing a red warning: received 3 XLM but 6 is required" width="760" />
@@ -141,7 +143,8 @@ Order `PKP-6068801A` stayed unpaid through the two bad payments and turned green
 | Stop replays | A payment older than the order, or already used, is rejected; each confirmed payment is recorded once |
 | Stop wrong-asset tricks | Asset code **and issuer** must match |
 | Handle a customer who only shows a screenshot | **Receipt check** looks the transaction ID up on Stellar |
-| Be usable in a busy shop | Big green or red screen, plus a spoken announcement |
+| Be usable in a busy shop | Big green or red screen, plus a spoken announcement in English or Urdu |
+| Price in rupees | **PKRC** (1 token = 1 rupee) is a supported asset, shown as "Rs 1,500" and spoken as rupees |
 
 ---
 
@@ -151,6 +154,7 @@ Order `PKP-6068801A` stayed unpaid through the two bad payments and turned green
 - **⛓️ Real payment detection:** reads the seller's payments from Stellar Horizon; no private key needed.
 - **🛡️ Strict matching:** memo, asset and issuer, amount at least the price, payment time, replay protection, failed transactions ignored.
 - **🟢 / 🔴 Truthful screen:** waiting, received, rejected with reason, or expired.
+- **🇵🇰 Pakistan-ready money:** price in rupees with **PKRC** (Pakistan's rupee stablecoin on Stellar) next to XLM and USDC. On testnet the demo uses a play token, because the real PKRC lives on mainnet.
 - **🔊 Voice announcement:** the browser speaks "Payment received" in English, or in Urdu using an Urdu voice (or a Hindi voice as a fallback) if the browser has one. The Urdu words (ادائیگی موصول ہو گئی) always appear on the screen when Urdu is chosen.
 - **📜 On-chain receipts:** a Soroban contract records each confirmed payment once; an order or a payment can never be recorded twice.
 - **🧾 Receipt check:** classifies a pasted transaction ID as fake, failed, paid-someone-else, already used, genuine or unmatched.
@@ -374,6 +378,10 @@ Contract tests run with `cd contract && cargo test`. A reference build of the wa
 | `npm install` | Installs dependencies |
 | `npm start` | Starts the counter at `http://localhost:3000` |
 | `npm test` | Runs the automated tests (Node) |
+| `npm run buyer:usdc` | Adds a USDC trustline to the demo buyer (then fund it with test USDC, see below) |
+| `npm run seller:demo` | Optional testnet fallback: a throwaway seller wallet that already trusts USDC and PKRC |
+| `npm run pkrc:setup` | Creates a testnet **play** PKRC token and gives 100,000 to the demo buyer |
+| `npm run pay -- --cheat wrongasset` | Pays XLM for a USDC or PKRC sale |
 | `npm run registrar:create` | Creates and funds a throwaway testnet registrar for the contract |
 | `npm run contract:set -- C...` | Saves the deployed contract ID in `.env`, README and website |
 | `npm run contract:check` | Read-only check that the contract is deployed and answering |
@@ -415,6 +423,7 @@ pakkapay/
 ├── public/                     The counter app screen
 │   ├── index.html · style.css · app.js · logo.svg
 ├── scripts/
+│   ├── buyer-usdc.js · pkrc-setup.js · seller-demo.js   USDC trustline, test PKRC token, demo seller
 │   ├── create-registrar.js     Creates the testnet registrar for the contract
 │   ├── set-contract.js · check-contract.js
 │   ├── create-buyer.js         Creates a funded testnet buyer
@@ -473,6 +482,26 @@ npm run pay               # the screen turns green and speaks
 ```
 
 **Option B: a wallet.** Scan the QR, or open **Pay by hand** and send the exact amount to the shown address **with the memo**.
+
+### Try USDC and PKRC (optional)
+
+Both need a **trustline** on the seller wallet (a wallet must opt in to hold a token) and a funded demo buyer.
+
+**USDC** (Circle's testnet USDC, issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`):
+1. In your seller wallet (Varial): **Add token** → USDC with that issuer.
+2. `npm run buyer:usdc` adds the trustline to the demo buyer and prints its address.
+3. Open [Stellar Lab → Fund account](https://lab.stellar.org/account/fund) (Testnet), paste the buyer address, click **Fund** next to 20 USDC.
+4. Restart `npm start`, create a **USDC** sale, run `npm run pay`.
+
+**PKRC** (test token):
+1. `npm run pkrc:setup` creates a play PKRC token, gives the demo buyer 100,000, saves `PKRC_ISSUER` in `.env`, and prints the issuer.
+2. In your seller wallet: **Add token** → PKRC with that issuer.
+3. Restart `npm start`. A **PKRC** button appears. Create a sale (shown as "Rs 1,500") and run `npm run pay`.
+4. `npm run pay -- --cheat wrongasset` pays XLM for a PKRC sale and is rejected.
+
+**If your wallet cannot add a custom token** (or you get "no trustline" when paying): the counter warns you under the asset buttons when the seller wallet lacks a trustline. As a testnet fallback, `npm run seller:demo` creates a throwaway demo seller wallet that already trusts USDC (and PKRC, if you ran `pkrc:setup` first), and saves it as `SELLER_PUBLIC_KEY`. Run it again after `pkrc:setup` to add PKRC. Restart `npm start` afterwards. The old address is kept as `OLD_SELLER_PUBLIC_KEY`.
+
+The real PKRC is issued by JaybPay on Stellar **mainnet** (issuer `GAWW74Z6IXH7SWOHDQH25NDDYHIQEPFBO2ZUVUABBV5K6GQW2TVIM4GJ`). PakkaPay does not run on mainnet yet.
 
 ### Run the Tests
 
@@ -533,7 +562,8 @@ npm test
 
 - Runs on **testnet** with play money; mainnet is not enabled.
 - Only plain `payment` operations are recognised, not path payments.
-- **USDC** is implemented and unit-tested, but has not been tried live yet; XLM is the demonstrated path.
+- **USDC** and **PKRC** are implemented and unit-tested, but have not been shown live in the proof table yet; XLM is the demonstrated path.
+- The real **PKRC** is on Stellar **mainnet** and, per its issuer, in an early beta phase. On testnet PakkaPay uses a play token with the same code.
 - The automated tests use a **simulated** network; the live Stellar path was verified by hand (see the proof table).
 - Orders are stored in a **local file**, so the counter is single-device.
 - Urdu **speech** depends on the voices in the browser: it uses an Urdu voice if there is one, otherwise a Hindi voice (the same spoken words), otherwise English. The Urdu text always shows on screen. Microsoft Edge usually has Urdu voices.
@@ -575,6 +605,18 @@ No. Customers pay straight to your wallet. PakkaPay only reads public data from 
 </details>
 
 <details>
+<summary><b>Why PKRC?</b></summary>
+
+Sellers in Pakistan price in rupees. PKRC is a rupee stablecoin on Stellar (issued by JaybPay, 1 token = 1 rupee), so a customer can pay exactly the shown price with no conversion. PakkaPay treats it like any other asset: code and issuer must match.
+</details>
+
+<details>
+<summary><b>Why does USDC need a "trustline"?</b></summary>
+
+On Stellar a wallet must opt in to hold each token. The seller wallet needs a USDC (or PKRC) trustline before it can receive that token, otherwise the payment fails with `op_no_trust`.
+</details>
+
+<details>
 <summary><b>Why Stellar?</b></summary>
 
 Payments settle in seconds, fees are tiny, stablecoins like USDC live there, and every payment is public, so it can be verified by anyone.
@@ -598,9 +640,10 @@ The website's counter is a browser **simulation** to explain the idea. The real 
 - [x] Demo buyer with cheat modes, tests, landing page
 - [x] **Soroban receipt-registry contract** (code, 9 tests, CI build and deploy workflow)
 - [x] **Urdu** on-screen text and voice (voice needs an Urdu voice on the computer)
-- [ ] Contract **deployed and verified on testnet** (ID above, filled in after the first deploy)
+- [x] Contract **deployed and verified on testnet**, with a first on-chain receipt
+- [x] **PKRC** (rupee stablecoin) supported, with a play token on testnet
 - [ ] Larger soundbox mode
-- [ ] **Live USDC test** on testnet
+- [ ] **Live USDC and PKRC runs** added to the proof table
 - [ ] **Hosted version** of the counter
 - [ ] Payments that pass **through** the contract (exact amount enforced on-chain)
 - [ ] Path-payment support and a mainnet option

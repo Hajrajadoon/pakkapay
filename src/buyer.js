@@ -15,3 +15,13 @@ export function buildPaymentTransaction({ keypair, sequence, destination, asset,
   tx.sign(keypair);
   return tx;
 }
+
+// A transaction that makes `keypair`'s account trust each of the given (non-native) assets.
+export function buildTrustTransaction({ keypair, sequence, assets, networkPassphrase }) {
+  const source = new Account(keypair.publicKey(), String(sequence));
+  const builder = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase });
+  for (const a of assets) builder.addOperation(Operation.changeTrust({ asset: toSdkAsset(a) }));
+  const tx = builder.setTimeout(60).build();
+  tx.sign(keypair);
+  return tx;
+}

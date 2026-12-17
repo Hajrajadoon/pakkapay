@@ -37,11 +37,9 @@
       <label for="amount">Amount</label>
       <div class="amount-row">
         <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="20">
-        <div class="seg" role="group" aria-label="Asset">
-          <button type="button" class="on" data-asset="XLM" aria-pressed="true">XLM</button>
-          <button type="button" data-asset="USDC" aria-pressed="false">USDC</button>
-        </div>
+        <div class="seg" id="seg" role="group" aria-label="Asset"></div>
       </div>
+      <p class="hint" id="asset-note"></p>
       <p class="hint" id="form-error" role="alert"></p>
     </div>
     <button class="primary" id="create" type="button">Show payment code</button>

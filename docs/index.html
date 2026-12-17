@@ -158,7 +158,7 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
 
 <section id="proof">
   <h2>Proof: real transactions on Stellar testnet</h2>
-  <p>These were made on 15 December 2026, during the hackathon, with the demo buyer script. Each link opens the public record. The seller wallet is <a href="https://stellar.expert/explorer/testnet/account/GCCTLMKTEM36WOFT4ERIQXPPG4IPPHNMZNJTXSZXU35CA66MKP3MEEBE"><code>GCCTLM…3MEEBE</code></a>.</p>
+  <p>These were made on 15 and 17 December 2026, during the hackathon, with the demo buyer script. Each link opens the public record. The seller wallet is <a href="https://stellar.expert/explorer/testnet/account/GCCTLMKTEM36WOFT4ERIQXPPG4IPPHNMZNJTXSZXU35CA66MKP3MEEBE"><code>GCCTLM…3MEEBE</code></a>.</p>
   <div class="scroll"><table>
     <thead><tr><th>Order</th><th>Payment</th><th>Result</th><th>Transaction</th></tr></thead>
     <tbody>
@@ -166,6 +166,8 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
       <tr><td>PKP-6068801A</td><td>3 XLM for a 6 XLM sale</td><td class="no">Rejected: underpaid</td><td><a href="https://stellar.expert/explorer/testnet/tx/9a689695e6405a1f393d39b4ae0a91d1dc0061d0a30de7c6bc29644d94e2135b">9a689695…2135b</a></td></tr>
       <tr><td>PKP-6068801A</td><td>6 XLM, wrong memo</td><td class="no">Ignored</td><td><a href="https://stellar.expert/explorer/testnet/tx/84b00701852befabac15868591e57f7947f41bbdf3e8111bb822c7d335243d80">84b00701…43d80</a></td></tr>
       <tr><td>PKP-6068801A</td><td>6 XLM, correct memo</td><td class="ok">Accepted</td><td><a href="https://stellar.expert/explorer/testnet/tx/92c9789da5031571eccdbbf20a3a339a2b36f6864a236845432e647bea5a4f2a">92c9789d…a4f2a</a></td></tr>
+      <tr><td>PKP-82A25E63</td><td>5 XLM, correct memo</td><td class="ok">Accepted</td><td><a href="https://stellar.expert/explorer/testnet/tx/7e805101998db96030dffcd2ce6fe57db521f750fd9652f257ff73985c703cde">7e805101…03cde</a></td></tr>
+      <tr><td>PKP-82A25E63</td><td>Contract call <code>record_payment</code></td><td class="ok">Receipt stored on-chain</td><td><a href="https://stellar.expert/explorer/testnet/tx/38e933f6b4de6dbd5e30068baa613cb9b7d3a6ee19d9045cab8148c2fb53a269">38e933f6…3a269</a></td></tr>
     </tbody>
   </table></div>
   <h3 style="margin-top:24px">The smart contract on Stellar testnet</h3>
@@ -181,6 +183,7 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
   <div class="cols">
     <div class="card"><h3>Online sellers</h3><p>Instagram and WhatsApp shops that take stablecoin or XLM and ship after payment.</p></div>
     <div class="card"><h3>Freelancers</h3><p>Anyone who delivers work after "I have paid" and wants proof that doesn't rely on a screenshot.</p></div>
+    <div class="card"><h3>Sellers who price in rupees</h3><p>PakkaPay supports PKRC, Pakistan's rupee stablecoin on Stellar, so a price of Rs 1,500 is paid as exactly 1,500 PKRC.</p></div>
     <div class="card"><h3>Market stalls and event tables</h3><p>Fast counter sales where the seller needs a clear, loud yes or no.</p></div>
   </div>
 </section>
@@ -193,6 +196,7 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
   <details><summary>What if a customer sends the right amount but forgets the memo?</summary><p>The counter does not count it, because it cannot tell which sale it belongs to. The seller can still look up the transaction ID with the receipt check.</p></details>
   <details><summary>What is the receipt check?</summary><p>The seller pastes the transaction ID from a customer's screenshot. PakkaPay looks it up on Stellar and says whether it is fake, failed, paid to someone else, already used, or genuine.</p></details>
   <details><summary>Why Stellar?</summary><p>Payments settle in seconds, fees are tiny, stablecoins like USDC live there, and every payment is public, so it can be verified by anyone.</p></details>
+  <details><summary>What about Pakistani rupees?</summary><p>PKRC is a rupee stablecoin on Stellar, issued by JaybPay and pegged 1:1 to the rupee. PakkaPay accepts it like any other asset, so a Rs 1,500 sale is paid as 1,500 PKRC. The real PKRC lives on Stellar mainnet, so this testnet demo uses a play token with the same code.</p></details>
   <details><summary>What does the smart contract do?</summary><p>After PakkaPay confirms a payment on Stellar, it writes the receipt to a Soroban contract. The contract allows each order, and each payment, to be recorded only once, so a receipt can never be replayed for a second sale, and the record is public and cannot be edited. It records receipts; it does not hold anyone's money.</p></details>
   <details><summary>What isn't finished yet?</summary><p>See the status below. We list what is built and what is still planned, so nothing here is claimed that you cannot check.</p></details>
 </section>
@@ -206,13 +210,14 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
       <li>Strict checks and red rejection reasons</li>
       <li>Voice announcement in English, plus Urdu text and Urdu voice where the computer has one</li>
       <li>Receipt check for transaction IDs</li>
-      <li>Soroban receipt-registry contract with tests, and an automatic build-and-deploy workflow</li>
+      <li>Soroban receipt-registry contract, deployed on testnet with a first on-chain receipt</li>
+      <li>PKRC (rupee stablecoin) support; testnet uses a play token because the real PKRC is on mainnet</li>
       <li>Demo buyer with cheat modes, and automated tests</li>
     </ul></div>
     <div class="card"><h3>Still to come</h3><ul>
       <li>Payments that pass through the contract, so the exact amount is enforced on-chain</li>
       <li>A larger soundbox mode</li>
-      <li>Live USDC test on testnet</li>
+      <li>Live USDC and PKRC runs in the proof table</li>
       <li>A hosted version of the counter</li>
     </ul></div>
   </div>

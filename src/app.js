@@ -20,6 +20,8 @@ export function createApp({ config, db, horizon, chain = { enabled: false }, now
     XLM: { code: 'XLM', issuer: null },
     USDC: { code: 'USDC', issuer: config.usdcIssuer },
   };
+  // PKRC: Pakistan's rupee stablecoin on Stellar. Offered only when an issuer is configured.
+  if (config.pkrcValid) assets.PKRC = { code: 'PKRC', issuer: config.pkrcIssuer };
 
   const needSeller = (req, res, next) => {
     if (!config.sellerValid) {
@@ -63,8 +65,27 @@ export function createApp({ config, db, horizon, chain = { enabled: false }, now
       },
       network: 'Stellar Testnet',
       assets: Object.keys(assets),
+      assetIssuers: Object.fromEntries(Object.entries(assets).filter(([, a]) => a.issuer).map(([k, a]) => [k, a.issuer])),
+      pkrcIsTest: Boolean(assets.PKRC) && config.pkrcIssuer !== config.mainnetPkrcIssuer,
       orderTtlMinutes: config.orderTtlMinutes,
     });
+  });
+
+  // Does the seller wallet hold a trustline for each token? Without one it cannot receive that token.
+  app.get('/api/seller-status', needSeller, async (req, res) => {
+    if (typeof horizon.account !== 'function') return res.json({ unknown: true });
+    try {
+      const acc = await horizon.account(config.sellerPublicKey);
+      if (!acc) return res.json({ funded: false, trusted: {} });
+      const balances = acc.balances || [];
+      const trusted = {};
+      for (const a of Object.values(assets)) {
+        if (a.issuer) trusted[a.code] = balances.some((b) => b.asset_code === a.code && b.asset_issuer === a.issuer);
+      }
+      res.json({ funded: true, trusted });
+    } catch {
+      res.json({ unknown: true });
+    }
   });
 
   app.post('/api/orders', needSeller, async (req, res, next) => {
@@ -74,7 +95,7 @@ export function createApp({ config, db, horizon, chain = { enabled: false }, now
         return res.status(400).json({ error: 'Enter an amount greater than 0 with at most 7 decimals, for example 5 or 12.50.' });
       }
       const asset = assets[assetKey];
-      if (!asset) return res.status(400).json({ error: 'Choose XLM or USDC.' });
+      if (!asset) return res.status(400).json({ error: `Choose one of: ${Object.keys(assets).join(', ')}.` });
 
       const id = 'PKP-' + crypto.randomBytes(4).toString('hex').toUpperCase(); // 12 chars, fits a Stellar text memo
       const created = now();

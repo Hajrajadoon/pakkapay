@@ -2,7 +2,7 @@
 // PakkaPay counter screen. All text from the server or the chain is inserted with textContent.
 const $ = (id) => document.getElementById(id);
 
-const state = { asset: 'XLM', order: null, timer: null, clock: null, busy: false, lang: 'en', afterPaid: 0, contract: null };
+const state = { asset: 'XLM', order: null, timer: null, clock: null, busy: false, lang: 'en', afterPaid: 0, contract: null, issuers: {} };
 
 async function api(method, url, body) {
   const res = await fetch(url, {
@@ -17,9 +17,13 @@ async function api(method, url, body) {
 }
 
 function shortAddr(a) { return a ? `${a.slice(0, 6)}…${a.slice(-6)}` : ''; }
+function fmtNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 7 }) : String(value);
+}
 function fmtAmount(order) {
-  const n = Number(order.amount);
-  return `${Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: 7 }) : order.amount} ${order.asset.code}`;
+  const text = fmtNumber(order.amount);
+  return order.asset.code === 'PKRC' ? `Rs ${text}` : `${text} ${order.asset.code}`;
 }
 
 function findVoice(prefix, namePattern) {
@@ -46,19 +50,24 @@ function speak(text, lang, voice) {
 function speakReceived(order) {
   const amount = Number(order.received).toString();
   const code = order.asset.code;
+  const unit = {
+    en: code === 'XLM' ? 'lumens' : code === 'PKRC' ? 'rupees' : code,
+    ur: code === 'XLM' ? 'لومنز' : code === 'PKRC' ? 'روپے' : 'ڈالر',
+    hi: code === 'XLM' ? 'लूमेन्स' : code === 'PKRC' ? 'रुपये' : 'डॉलर',
+  };
   if (state.lang === 'ur') {
     const ur = urduVoice();
     if (ur) {
-      speak(`ادائیگی موصول ہو گئی۔ ${amount} ${code === 'XLM' ? 'لومنز' : 'ڈالر'}`, ur.lang || 'ur-PK', ur);
+      speak(`ادائیگی موصول ہو گئی۔ ${amount} ${unit.ur}`, ur.lang || 'ur-PK', ur);
       return;
     }
     const hi = hindiVoice();
     if (hi) {
-      speak(`पैसे मिल गए। ${amount} ${code === 'XLM' ? 'लूमेन्स' : 'डॉलर'}`, hi.lang || 'hi-IN', hi);
+      speak(`पैसे मिल गए। ${amount} ${unit.hi}`, hi.lang || 'hi-IN', hi);
       return;
     }
   }
-  speak(`Payment received. ${amount} ${code === 'XLM' ? 'lumens' : code}.`, 'en-US', null);
+  speak(`Payment received. ${amount} ${unit.en}.`, 'en-US', null);
 }
 
 const URDU = {
@@ -139,7 +148,7 @@ function renderOrder(order, qr) {
     setUrdu('paid');
     setDisplay('paid');
     $('status-line').textContent = order.overpaid ? 'Received (customer paid extra)' : 'Received';
-    $('amount-big').textContent = `${order.received ? Number(order.received).toLocaleString(undefined, { maximumFractionDigits: 7 }) : order.amount} ${order.asset.code}`;
+    $('amount-big').textContent = fmtAmount({ amount: order.received || order.amount, asset: order.asset });
     $('countdown').textContent = '';
   } else if (order.status === 'expired') {
     setUrdu('expired');
@@ -280,17 +289,45 @@ function copyOnClick(id) {
   node.addEventListener('keydown', (e) => { if (e.key === 'Enter') copy(); });
 }
 
-async function init() {
-  document.querySelectorAll('.seg button').forEach((b) => {
-    b.addEventListener('click', () => {
-      state.asset = b.dataset.asset;
-      document.querySelectorAll('.seg button').forEach((x) => {
-        const on = x === b;
-        x.classList.toggle('on', on);
-        x.setAttribute('aria-pressed', String(on));
-      });
+function buildAssetButtons(assets, pkrcIsTest) {
+  const seg = $('seg');
+  seg.textContent = '';
+  const note = $('asset-note');
+  const select = async (code) => {
+    state.asset = code;
+    seg.querySelectorAll('button').forEach((x) => {
+      const on = x.dataset.asset === code;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-pressed', String(on));
     });
+    note.className = 'hint';
+    note.textContent = code === 'PKRC' && pkrcIsTest
+      ? 'PKRC here is a testnet play token. The real PKRC (by JaybPay) lives on Stellar mainnet.'
+      : '';
+    // Tokens need a trustline on the seller wallet. Warn early instead of failing at payment time.
+    if (state.issuers[code]) {
+      try {
+        const st = await api('GET', '/api/seller-status');
+        if (state.asset === code && st.trusted && st.trusted[code] === false) {
+          note.className = 'hint warn';
+          note.textContent = `Your seller wallet has no ${code} trustline yet, so ${code} payments will fail. In your wallet add the token ${code} with issuer ${state.issuers[code]}.`;
+        }
+      } catch { /* the warning is a nicety */ }
+    }
+  };
+  assets.forEach((code) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.asset = code;
+    b.textContent = code;
+    b.addEventListener('click', () => select(code));
+    seg.appendChild(b);
   });
+  select(assets[0] || 'XLM');
+}
+
+async function init() {
+  buildAssetButtons(['XLM', 'USDC'], false);
   try { state.lang = localStorage.getItem('pakka.lang') === 'ur' ? 'ur' : 'en'; } catch { /* storage may be blocked */ }
   $('voice-lang').value = state.lang;
   $('voice-lang').addEventListener('change', (e) => {
@@ -309,6 +346,8 @@ async function init() {
   try {
     const cfg = await api('GET', '/api/config');
     $('network').textContent = cfg.network;
+    state.issuers = cfg.assetIssuers || {};
+    if (Array.isArray(cfg.assets) && cfg.assets.length) buildAssetButtons(cfg.assets, Boolean(cfg.pkrcIsTest));
     $('seller').textContent = cfg.seller ? `Receiving at ${shortAddr(cfg.seller)}` : '';
     $('setup').hidden = cfg.sellerConfigured;
     $('create').disabled = !cfg.sellerConfigured;
