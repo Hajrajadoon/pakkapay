@@ -6,14 +6,15 @@
 
 ### A payment screenshot can be faked. The blockchain can't.
 
-**A talking cash counter for sellers who accept stablecoins and XLM. It creates a one-time payment code for every sale, watches the Stellar network, and turns green only when the money has really arrived. Fake, short, reused and misdirected payments are rejected with a clear reason.**
+**A talking cash counter for sellers who accept stablecoins and XLM. It creates a one-time payment code for every sale, watches the Stellar network, and turns green only when the money has really arrived. Fake, short, reused and misdirected payments are rejected with a clear reason, and every confirmed sale can be written to a Soroban smart contract as a receipt that can never be replayed.**
 
 <br />
 
 [![Website](https://img.shields.io/badge/Website-GitHub%20Pages-0a4d3a?style=for-the-badge&logo=github&logoColor=white)](https://hajrajadoon.github.io/pakkapay/)
 ![Stellar](https://img.shields.io/badge/Stellar-testnet-0e6a50?style=for-the-badge)
 ![Node](https://img.shields.io/badge/Node.js-20%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-28%20passing-2ea44f?style=for-the-badge)
+![Soroban](https://img.shields.io/badge/Soroban-SDK%2030-6e56cf?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-49%20passing-2ea44f?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)
 
 <br />
@@ -39,6 +40,7 @@
 - [System Architecture](#system-architecture)
 - [Workflow Diagrams](#workflow-diagrams)
 - [The Payment Rules](#the-payment-rules)
+- [Smart Contract: PakkaPay Ledger](#smart-contract-pakkapay-ledger)
 - [Commands](#commands)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
@@ -67,7 +69,8 @@ Today the answer is usually a screenshot, and screenshots can be edited, replaye
 3. The customer pays from any Stellar wallet.
 4. PakkaPay **watches the seller's wallet on Stellar** and compares every payment with the order.
 5. An exact match turns the screen **green and speaks "Payment received"**. Anything else stays unpaid and shows a **red reason**.
-6. If a customer shows a screenshot instead, the seller pastes its transaction ID into the **Receipt check**: fake, failed, paid-someone-else, already used, or genuine.
+6. The confirmed payment is written to the **PakkaPay Ledger smart contract** on Soroban (optional), so each receipt exists on-chain exactly once.
+7. If a customer shows a screenshot instead, the seller pastes its transaction ID into the **Receipt check**: fake, failed, paid-someone-else, already used, or genuine.
 
 Everything runs on your own computer with Node.js. The server only reads public data from Stellar, so it never needs a private key.
 
@@ -84,13 +87,14 @@ Everything runs on your own computer with Node.js. The server only reads public 
 |---|---|---|
 | **Website** (explainer + simulated counter) | GitHub Pages | [hajrajadoon.github.io/pakkapay](https://hajrajadoon.github.io/pakkapay/) |
 | **Counter app** | Your own computer (no server needed) | `npm start` → `http://localhost:3000` |
+| **Smart contract** (PakkaPay Ledger) | Stellar testnet | [`CONTRACT_ID_PENDING`](https://stellar.expert/explorer/testnet/contract/CONTRACT_ID_PENDING) |
 | **Source code** | GitHub | [github.com/Hajrajadoon/pakkapay](https://github.com/Hajrajadoon/pakkapay) |
 | **Demo video** | YouTube | *added at submission* |
 
 | | |
 |---|---|
 | **Network** | Stellar testnet |
-| **Data source** | Horizon API: `https://horizon-testnet.stellar.org` |
+| **Data source** | Horizon API: `https://horizon-testnet.stellar.org` · Soroban RPC: `https://soroban-testnet.stellar.org` |
 | **Seller wallet used in the demo** | [`GCCTLM…3MEEBE`](https://stellar.expert/explorer/testnet/account/GCCTLMKTEM36WOFT4ERIQXPPG4IPPHNMZNJTXSZXU35CA66MKP3MEEBE) |
 
 The website's counter is a **browser simulation** so anyone can try the idea without setup. The real checks run in the Node app against Stellar, and the proof below was produced by that app.
@@ -147,10 +151,12 @@ Order `PKP-6068801A` stayed unpaid through the two bad payments and turned green
 - **⛓️ Real payment detection:** reads the seller's payments from Stellar Horizon; no private key needed.
 - **🛡️ Strict matching:** memo, asset and issuer, amount at least the price, payment time, replay protection, failed transactions ignored.
 - **🟢 / 🔴 Truthful screen:** waiting, received, rejected with reason, or expired.
-- **🔊 Voice announcement:** the browser speaks "Payment received" (English now).
+- **🔊 Voice announcement:** the browser speaks "Payment received" in English, or in Urdu if your computer has an Urdu voice. The Urdu words (ادائیگی موصول ہو گئی) always appear on the screen when Urdu is chosen.
+- **📜 On-chain receipts:** a Soroban contract records each confirmed payment once; an order or a payment can never be recorded twice.
 - **🧾 Receipt check:** classifies a pasted transaction ID as fake, failed, paid-someone-else, already used, genuine or unmatched.
 - **🧪 Cheat-mode demo buyer:** `npm run pay -- --cheat underpay | wrongmemo | wrongwallet` proves each rejection live.
 - **🧰 Pure and tested rules:** the matching logic is a pure function with unit tests, plus an end-to-end order-flow test.
+- **🛟 Safe by design:** if the on-chain step is off or fails, the payment is still confirmed; the failure is shown beside the receipt.
 - **📦 Small footprint:** Express, QR generation and the Stellar SDK; no database server, no build step.
 
 ---
@@ -164,7 +170,7 @@ Order `PKP-6068801A` stayed unpaid through the two bad payments and turned green
 | **03** | **Watch** | The server polls the seller's recent payments on Stellar. |
 | **04** | **Match** | Each payment is checked against the order's rules. |
 | **05** | **Confirm** | Exact match: green screen, voice, link to the public record. Otherwise: red reason. |
-| **06** | **Record** | The confirmed transaction is remembered so it cannot pay twice. |
+| **06** | **Record** | The confirmed transaction is remembered locally so it cannot pay twice, and written to the smart contract. |
 
 ```mermaid
 flowchart LR
@@ -203,6 +209,10 @@ flowchart TB
         DB["src/db.js<br/>data/db.json"]
     end
 
+    subgraph CHAIN["Soroban (testnet)"]
+        LED["PakkaPay Ledger contract<br/>record_payment · get_receipt"]
+    end
+
     subgraph DEMO["Demo tools"]
         BUY["scripts/pay.js<br/>demo buyer + cheat modes"]
     end
@@ -211,12 +221,14 @@ flowchart TB
     API --> VER
     API --> HOR --> HZ
     API <--> DB
+    API -- "record_payment (registrar signs)" --> LED
     BUY -- "signed payment" --> HZ
     BUY --> API
     BUY --> FB
 
     style STELLAR fill:#0f1e4a,stroke:#6ea8ff,color:#fff
     style APP fill:#0a4d3a,stroke:#0e6a50,color:#fff
+    style CHAIN fill:#2a1a3d,stroke:#8E4EC6,color:#fff
     style DEMO fill:#3d2a0f,stroke:#f2a516,color:#fff
 ```
 
@@ -230,6 +242,8 @@ flowchart TB
 | **`src/amount.js`** | Exact amount handling in integer units (no floating-point errors) |
 | **`src/sep7.js`** | Builds the SEP-0007 payment link that goes inside the QR code |
 | **`src/db.js`** | Small JSON-file store for orders and used payments |
+| **`src/chain.js`** | Soroban client: writes receipts to the contract in the background, with friendly errors and retries |
+| **`contract/`** | The PakkaPay Ledger smart contract (Rust, Soroban SDK 30) and its tests |
 | **`src/buyer.js` · `scripts/`** | Demo buyer: builds and signs testnet payments, including deliberate cheats |
 | **`public/`** | The counter screen (HTML, CSS, JavaScript) |
 | **`docs/`** | The GitHub Pages website with the simulated counter |
@@ -319,13 +333,51 @@ An order is paid only if a payment satisfies **all** of these. Failures are show
 
 ---
 
+## Smart Contract: PakkaPay Ledger
+
+After the counter confirms a payment on Stellar, the **registrar** (a testnet key held by the counter) writes the receipt to a Soroban contract. The contract is a small, auditable rule-keeper:
+
+| Function | What it does |
+|---|---|
+| `__constructor(admin)` | Runs once at deployment and sets the registrar |
+| `record_payment(order_id, tx_hash, amount, asset)` | Registrar only. Stores a receipt and emits a `PaymentRecorded` event |
+| `get_receipt(order_id)` | Returns the stored receipt, if any |
+| `order_for_tx(tx_hash)` | Which order a payment was used for |
+| `is_tx_used(tx_hash)` | Whether a payment was already used |
+| `total_recorded()` · `admin()` | Counters and the registrar address |
+
+**Rules enforced on-chain** (with tests): an order can be recorded **once** (`OrderAlreadyRecorded`), a payment can back **one** order (`PaymentAlreadyUsed`), the amount must be above zero (`InvalidAmount`), the order ID cannot be empty (`EmptyOrderId`), and only the registrar's signature is accepted.
+
+**Honest scope:** the contract is a tamper-proof, replay-proof **receipt registry**. It does not itself move the customer's money: the payment is an ordinary Stellar payment that the counter verified, and the registrar is a trusted operator (the seller's own counter). Making the payment itself pass through a contract is on the roadmap.
+
+**Verify it yourself:** the contract ID is in [Live Deployment](#live-deployment). Open it on Stellar Expert to see the deployed code and the `PaymentRecorded` events, or run `npm run contract:check`.
+
+### Deploy the contract (once)
+
+No Rust installation is needed on your computer: a GitHub Actions workflow builds and deploys it.
+
+1. `npm run registrar:create` creates and funds a throwaway testnet registrar and prints its **public** address (`G...`).
+2. On GitHub open **Actions → "Contract - test, build, deploy to testnet" → Run workflow**, paste that address as `admin`, and run it.
+3. When it finishes, copy the **Contract ID** (`C...`) from the run summary.
+4. `npm run contract:set -- C...` saves it in `.env` and fills it into this README and the website.
+5. `npm start` again. The header shows **On-chain receipts: on**, and each paid sale gets a "Recorded on-chain" link.
+6. `npm run contract:check` confirms the contract answers.
+
+Contract tests run with `cd contract && cargo test`. A reference build of the wasm is in `contract/prebuilt/` (SHA-256 `7eece769b3357a2e09278a6d893ebc0123a3accbc55611a9e3a5cada2e644916`).
+
+---
+
 ## Commands
 
 | Command | Purpose |
 |---|---|
 | `npm install` | Installs dependencies |
 | `npm start` | Starts the counter at `http://localhost:3000` |
-| `npm test` | Runs the automated tests |
+| `npm test` | Runs the automated tests (Node) |
+| `npm run registrar:create` | Creates and funds a throwaway testnet registrar for the contract |
+| `npm run contract:set -- C...` | Saves the deployed contract ID in `.env`, README and website |
+| `npm run contract:check` | Read-only check that the contract is deployed and answering |
+| `cd contract && cargo test` | Runs the contract tests (Rust) |
 | `npm run buyer:create` | Creates and funds a throwaway **testnet** buyer (saved in `.env`) |
 | `npm run pay` | Demo buyer pays the newest pending order exactly |
 | `npm run pay -- --cheat underpay` | Pays half the price |
@@ -340,11 +392,12 @@ An order is paid only if a payment satisfies **all** of these. Failures are show
 |---|---|
 | **Runtime** | Node.js 20+ (ES modules) |
 | **Server** | Express 5 |
-| **Stellar** | Horizon REST API (read), `@stellar/stellar-sdk` (demo buyer), SEP-0007 payment links, testnet |
+| **Stellar** | Horizon REST API (read), `@stellar/stellar-sdk` (demo buyer, contract calls), SEP-0007 payment links, testnet |
+| **Smart contract** | Rust, Soroban SDK 30 (protocol 30), Stellar CLI 30 |
 | **QR codes** | `qrcode` |
 | **Frontend** | Plain HTML, CSS and JavaScript (no build step); browser speech synthesis |
 | **State** | `data/db.json` (local file) |
-| **Testing** | Node's built-in test runner (`node --test`) |
+| **Testing** | Node's built-in test runner (`node --test`), Rust unit tests for the contract, GitHub Actions |
 | **Website** | Static HTML on GitHub Pages (`docs/`) |
 
 ---
@@ -354,18 +407,23 @@ An order is paid only if a payment satisfies **all** of these. Failures are show
 ```text
 pakkapay/
 ├── assets/                     Logo files (wordmark and mark)
+├── contract/                   PakkaPay Ledger (Soroban, Rust) with tests and a reference wasm
+├── .github/workflows/          CI: Node tests, contract build and deploy
 ├── docs/                       GitHub Pages website and screenshots
 │   ├── index.html              Landing page with simulated counter
 │   └── *.png · *.svg
 ├── public/                     The counter app screen
 │   ├── index.html · style.css · app.js · logo.svg
 ├── scripts/
+│   ├── create-registrar.js     Creates the testnet registrar for the contract
+│   ├── set-contract.js · check-contract.js
 │   ├── create-buyer.js         Creates a funded testnet buyer
 │   └── pay.js                  Demo buyer with cheat modes
 ├── src/
 │   ├── app.js                  API routes
 │   ├── verify.js               Payment rules and receipt judge
 │   ├── horizon.js              Read-only Stellar client
+│   ├── chain.js                Soroban contract client
 │   ├── amount.js · sep7.js · buyer.js · config.js · db.js
 ├── test/                       Automated tests
 ├── server.js                   Entry point
@@ -455,6 +513,8 @@ npm test
 | **Failures show the reason** | A seller can act on "received 3, need 6"; a silent no cannot be used |
 | **Receipt check as a second path** | Customers will still show screenshots; this turns them into a lookup |
 | **Local, no database server** | Works on one laptop with no hosting or account |
+| **Contract as a receipt registry** | Gives each sale a permanent, replay-proof public record without putting the seller's money in a contract |
+| **On-chain step never blocks a sale** | The seller needs a fast green screen; a slow network must not hold up the counter |
 | **Testnet first** | Honest and safe for a hackathon; the same checks apply to mainnet |
 
 ---
@@ -464,7 +524,7 @@ npm test
 - **Testnet only.** Never put a real wallet's secret key or recovery phrase in `.env`.
 - `.env` and the local order file are **git-ignored**.
 - The server **listens on localhost only** and renders all server and chain text with `textContent`, not HTML.
-- The server needs **no private key** to confirm payments.
+- The server needs **no private key** to confirm payments. Writing receipts uses a separate, disposable **registrar** testnet key.
 - All work in this repository was written during the hackathon period.
 
 ---
@@ -476,7 +536,8 @@ npm test
 - **USDC** is implemented and unit-tested, but has not been tried live yet; XLM is the demonstrated path.
 - The automated tests use a **simulated** network; the live Stellar path was verified by hand (see the proof table).
 - Orders are stored in a **local file**, so the counter is single-device.
-- Voice is **English** only for now.
+- Urdu **speech** needs an Urdu voice installed on the computer; without one the spoken message is English, and the Urdu text still shows on screen.
+- The contract is a **receipt registry** written by a trusted registrar; it does not hold or route the payment itself.
 - Wallet support for scanning SEP-0007 links varies; **Pay by hand** is the fallback.
 
 ---
@@ -535,10 +596,13 @@ The website's counter is a browser **simulation** to explain the idea. The real 
 - [x] Voice announcement (English)
 - [x] Receipt check for transaction IDs
 - [x] Demo buyer with cheat modes, tests, landing page
-- [ ] **Soroban contract** that records each order on-chain and marks it paid once
-- [ ] **Urdu voice** and a larger soundbox mode
+- [x] **Soroban receipt-registry contract** (code, 9 tests, CI build and deploy workflow)
+- [x] **Urdu** on-screen text and voice (voice needs an Urdu voice on the computer)
+- [ ] Contract **deployed and verified on testnet** (ID above, filled in after the first deploy)
+- [ ] Larger soundbox mode
 - [ ] **Live USDC test** on testnet
 - [ ] **Hosted version** of the counter
+- [ ] Payments that pass **through** the contract (exact amount enforced on-chain)
 - [ ] Path-payment support and a mainnet option
 
 ---

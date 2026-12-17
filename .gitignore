@@ -4,3 +4,5 @@ data/db.json
 data/*.tmp
 *.log
 .DS_Store
+contract/target/
+contract/test_snapshots/

@@ -2,7 +2,7 @@
 // PakkaPay counter screen. All text from the server or the chain is inserted with textContent.
 const $ = (id) => document.getElementById(id);
 
-const state = { asset: 'XLM', order: null, timer: null, clock: null, busy: false };
+const state = { asset: 'XLM', order: null, timer: null, clock: null, busy: false, lang: 'en', afterPaid: 0, contract: null };
 
 async function api(method, url, body) {
   const res = await fetch(url, {
@@ -22,14 +22,78 @@ function fmtAmount(order) {
   return `${Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: 7 }) : order.amount} ${order.asset.code}`;
 }
 
-function speak(text) {
+function urduVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  return window.speechSynthesis.getVoices().find((v) => /^ur([-_]|$)/i.test(v.lang)) || null;
+}
+
+function updateVoiceNote() {
+  const note = $('voice-note');
+  if (state.lang === 'ur' && !urduVoice()) {
+    note.hidden = false;
+    note.textContent = 'No Urdu voice found on this computer, so the spoken message will be in English. The Urdu text still appears on the screen. If your system offers an Urdu voice, add it in Windows Settings > Time & language > Speech.';
+  } else {
+    note.hidden = true;
+  }
+}
+
+function speak(text, lang, voice) {
   if (!$('sound').checked || !('speechSynthesis' in window)) return;
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US';
+    u.lang = lang;
+    if (voice) u.voice = voice;
     window.speechSynthesis.speak(u);
   } catch { /* speech is optional */ }
+}
+
+function speakReceived(order) {
+  const amount = Number(order.received).toString();
+  const code = order.asset.code;
+  const voice = state.lang === 'ur' ? urduVoice() : null;
+  if (voice) {
+    speak(`ادائیگی موصول ہو گئی۔ ${amount} ${code === 'XLM' ? 'لومنز' : 'ڈالر'}`, 'ur-PK', voice);
+  } else {
+    speak(`Payment received. ${amount} ${code === 'XLM' ? 'lumens' : code}.`, 'en-US', null);
+  }
+}
+
+const URDU = {
+  waiting: 'ادائیگی کا انتظار ہے',
+  paid: 'ادائیگی موصول ہو گئی',
+  rejected: 'ادائیگی قبول نہیں ہوئی',
+  expired: 'وقت ختم ہو گیا',
+};
+
+function setUrdu(key) {
+  const el = $('urdu');
+  if (state.lang !== 'ur' || !key) { el.hidden = true; return; }
+  el.hidden = false;
+  el.textContent = URDU[key];
+}
+
+function renderOnchain(order) {
+  const el = $('onchain');
+  const oc = order.onchain;
+  if (!oc || order.status !== 'paid') { el.hidden = true; return; }
+  el.hidden = false;
+  el.className = 'onchain';
+  el.textContent = '';
+  if (oc.status === 'recorded') {
+    el.append('Recorded on-chain: ');
+    const a = document.createElement('a');
+    a.href = oc.explorerUrl || '#';
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = 'see the contract transaction';
+    el.appendChild(a);
+  } else if (oc.status === 'pending') {
+    el.textContent = 'Recording on-chain…';
+  } else {
+    el.className = 'onchain bad';
+    el.textContent = `On-chain record failed (${oc.error || 'unknown error'}). The payment is still confirmed.`;
+  }
 }
 
 function setDisplay(cls) {
@@ -68,19 +132,24 @@ function renderOrder(order, qr) {
   if (order.explorerUrl) link.href = order.explorerUrl;
   $('new-sale').hidden = order.status === 'pending';
 
+  renderOnchain(order);
   if (order.status === 'paid') {
+    setUrdu('paid');
     setDisplay('paid');
     $('status-line').textContent = order.overpaid ? 'Received (customer paid extra)' : 'Received';
     $('amount-big').textContent = `${order.received ? Number(order.received).toLocaleString(undefined, { maximumFractionDigits: 7 }) : order.amount} ${order.asset.code}`;
     $('countdown').textContent = '';
   } else if (order.status === 'expired') {
+    setUrdu('expired');
     setDisplay('expired');
     $('status-line').textContent = 'Expired. Start a new sale.';
     $('countdown').textContent = '';
   } else if ((order.alerts || []).length) {
+    setUrdu('rejected');
     setDisplay('alert waiting');
     $('status-line').textContent = 'Payment rejected. Still waiting for the right one';
   } else {
+    setUrdu('waiting');
     setDisplay('waiting');
     $('status-line').textContent = 'Waiting for payment';
   }
@@ -117,12 +186,14 @@ function startPolling(orderId) {
       net.hidden = !networkError;
       net.textContent = networkError ? `${networkError} Retrying…` : '';
       if (order.status === 'paid' && wasPending) {
-        speak(`Payment received. ${Number(order.received).toString()} ${order.asset.code === 'XLM' ? 'lumens' : order.asset.code}.`);
-        stopPolling();
+        speakReceived(order);
+        state.afterPaid = 0;
         loadRecent();
-        return;
       }
-      if (order.status !== 'pending') { stopPolling(); loadRecent(); return; }
+      // Keep checking a little longer while the on-chain receipt is being written.
+      const waitingOnChain = order.status === 'paid' && order.onchain && order.onchain.status === 'pending' && state.afterPaid < 40;
+      if (order.status === 'paid') state.afterPaid += 1;
+      if (order.status !== 'pending' && !waitingOnChain) { stopPolling(); loadRecent(); return; }
     } catch (err) {
       const net = $('net-error');
       net.hidden = false;
@@ -218,6 +289,16 @@ async function init() {
       });
     });
   });
+  try { state.lang = localStorage.getItem('pakka.lang') === 'ur' ? 'ur' : 'en'; } catch { /* storage may be blocked */ }
+  $('voice-lang').value = state.lang;
+  $('voice-lang').addEventListener('change', (e) => {
+    state.lang = e.target.value === 'ur' ? 'ur' : 'en';
+    try { localStorage.setItem('pakka.lang', state.lang); } catch { /* ignore */ }
+    updateVoiceNote();
+    if (state.order) renderOrder(state.order);
+  });
+  if ('speechSynthesis' in window) window.speechSynthesis.addEventListener('voiceschanged', updateVoiceNote);
+  updateVoiceNote();
   $('create').addEventListener('click', createOrder);
   $('amount').addEventListener('keydown', (e) => { if (e.key === 'Enter') createOrder(); });
   $('new-sale').addEventListener('click', () => { showIdle(); $('amount').value = ''; $('amount').focus(); });
@@ -231,6 +312,12 @@ async function init() {
     $('seller').textContent = cfg.seller ? `Receiving at ${shortAddr(cfg.seller)}` : '';
     $('setup').hidden = cfg.sellerConfigured;
     $('create').disabled = !cfg.sellerConfigured;
+    if (cfg.onchain && cfg.onchain.enabled) {
+      const pill = $('chain-pill');
+      pill.hidden = false;
+      pill.href = cfg.onchain.contractUrl;
+      pill.title = `Contract ${cfg.onchain.contractId}`;
+    }
   } catch {
     $('form-error').textContent = 'Cannot reach the PakkaPay server. Is "npm start" running?';
   }

@@ -128,3 +128,78 @@ test('receipt check says a made-up transaction is fake', async () => {
     assert.equal(r.body.verdict, 'fake');
   } finally { s.close(); }
 });
+
+// ---- on-chain receipts ----
+const payRecords = (memo, when) => [{
+  type: 'payment', to: SELLER, asset_type: 'native', amount: '5.0000000',
+  created_at: new Date(when + 1000).toISOString(), transaction_hash: 'd'.repeat(64), transaction_successful: true,
+  transaction: { hash: 'd'.repeat(64), memo, memo_type: 'text', successful: true },
+}];
+const tick = () => new Promise((r) => setTimeout(r, 30));
+
+async function bootWithChain(chain) {
+  let records = [];
+  const horizon = { recentPayments: async () => records, transaction: async () => null, transactionPayments: async () => [] };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pakka-'));
+  const config = loadConfig({ sellerPublicKey: SELLER, dataFile: path.join(dir, 'db.json') });
+  const clock = { t: Date.parse('2026-12-15T10:00:00Z') };
+  const db = openDb(config.dataFile);
+  const app = createApp({ config, db, horizon, chain, now: () => clock.t });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = async (method, url, body) => {
+    const res = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    return { status: res.status, body: await res.json() };
+  };
+  return { call, clock, setRecords: (r) => { records = r; }, close: () => server.close() };
+}
+
+test('a paid order is recorded on-chain in the background', async () => {
+  const seen = [];
+  const chain = { enabled: true, contractId: 'CTEST', record: async (o) => { seen.push(o.id); return { txHash: 'e'.repeat(64) }; } };
+  const s = await bootWithChain(chain);
+  try {
+    const o = (await s.call('POST', '/api/orders', { amount: '5' })).body.order;
+    s.setRecords(payRecords(o.memo, s.clock.t));
+    s.clock.t += 5000;
+    const paid = await s.call('GET', '/api/orders/' + o.id);
+    assert.equal(paid.body.order.status, 'paid');
+    await tick();
+    const after = await s.call('GET', '/api/orders/' + o.id);
+    assert.equal(after.body.order.onchain.status, 'recorded');
+    assert.ok(after.body.order.onchain.explorerUrl.endsWith('e'.repeat(64)));
+    assert.deepEqual(seen, [o.id]);
+    assert.equal((await s.call('GET', '/api/config')).body.onchain.enabled, true);
+  } finally { s.close(); }
+});
+
+test('an on-chain failure never un-pays the order, and is retried up to 3 times', async () => {
+  let calls = 0;
+  const chain = { enabled: true, contractId: 'CTEST', record: async () => { calls += 1; throw new Error('RPC down'); } };
+  const s = await bootWithChain(chain);
+  try {
+    const o = (await s.call('POST', '/api/orders', { amount: '5' })).body.order;
+    s.setRecords(payRecords(o.memo, s.clock.t));
+    s.clock.t += 5000;
+    await s.call('GET', '/api/orders/' + o.id);
+    for (let i = 0; i < 6; i += 1) { await tick(); await s.call('GET', '/api/orders/' + o.id); }
+    const last = await s.call('GET', '/api/orders/' + o.id);
+    assert.equal(last.body.order.status, 'paid');
+    assert.equal(last.body.order.onchain.status, 'failed');
+    assert.match(last.body.order.onchain.error, /RPC down/);
+    assert.equal(calls, 3);
+  } finally { s.close(); }
+});
+
+test('without a contract the app behaves exactly as before', async () => {
+  const s = await bootWithChain({ enabled: false });
+  try {
+    const o = (await s.call('POST', '/api/orders', { amount: '5' })).body.order;
+    s.setRecords(payRecords(o.memo, s.clock.t));
+    s.clock.t += 5000;
+    const paid = await s.call('GET', '/api/orders/' + o.id);
+    assert.equal(paid.body.order.status, 'paid');
+    assert.equal(paid.body.order.onchain, null);
+    assert.equal((await s.call('GET', '/api/config')).body.onchain.enabled, false);
+  } finally { s.close(); }
+});

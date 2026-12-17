@@ -168,6 +168,8 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
       <tr><td>PKP-6068801A</td><td>6 XLM, correct memo</td><td class="ok">Accepted</td><td><a href="https://stellar.expert/explorer/testnet/tx/92c9789da5031571eccdbbf20a3a339a2b36f6864a236845432e647bea5a4f2a">92c9789d…a4f2a</a></td></tr>
     </tbody>
   </table></div>
+  <h3 style="margin-top:24px">The smart contract on Stellar testnet</h3>
+  <p>PakkaPay Ledger records each confirmed sale once. Contract: <a href="https://stellar.expert/explorer/testnet/contract/CONTRACT_ID_PENDING"><code>CONTRACT_ID_PENDING</code></a></p>
   <div class="shots">
     <figure><img src="screenshot-rejected.png" alt="PakkaPay counter showing a red warning: received 3 XLM but 6 is required" loading="lazy"><figcaption>The underpayment above, rejected live.</figcaption></figure>
     <figure><img src="screenshot-received.png" alt="PakkaPay counter turned green showing Received 6 XLM" loading="lazy"><figcaption>The correct payment: the counter turns green.</figcaption></figure>
@@ -191,6 +193,7 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
   <details><summary>What if a customer sends the right amount but forgets the memo?</summary><p>The counter does not count it, because it cannot tell which sale it belongs to. The seller can still look up the transaction ID with the receipt check.</p></details>
   <details><summary>What is the receipt check?</summary><p>The seller pastes the transaction ID from a customer's screenshot. PakkaPay looks it up on Stellar and says whether it is fake, failed, paid to someone else, already used, or genuine.</p></details>
   <details><summary>Why Stellar?</summary><p>Payments settle in seconds, fees are tiny, stablecoins like USDC live there, and every payment is public, so it can be verified by anyone.</p></details>
+  <details><summary>What does the smart contract do?</summary><p>After PakkaPay confirms a payment on Stellar, it writes the receipt to a Soroban contract. The contract allows each order, and each payment, to be recorded only once, so a receipt can never be replayed for a second sale, and the record is public and cannot be edited. It records receipts; it does not hold anyone's money.</p></details>
   <details><summary>What isn't finished yet?</summary><p>See the status below. We list what is built and what is still planned, so nothing here is claimed that you cannot check.</p></details>
 </section>
 
@@ -201,13 +204,14 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
       <li>One-time payment QR and memo per sale</li>
       <li>Real payment detection on Stellar testnet</li>
       <li>Strict checks and red rejection reasons</li>
-      <li>Voice announcement (English)</li>
+      <li>Voice announcement in English, plus Urdu text and Urdu voice where the computer has one</li>
       <li>Receipt check for transaction IDs</li>
+      <li>Soroban receipt-registry contract with tests, and an automatic build-and-deploy workflow</li>
       <li>Demo buyer with cheat modes, and automated tests</li>
     </ul></div>
     <div class="card"><h3>Still to come</h3><ul>
-      <li>Soroban smart contract that records each order on-chain</li>
-      <li>Urdu voice and a larger soundbox mode</li>
+      <li>Payments that pass through the contract, so the exact amount is enforced on-chain</li>
+      <li>A larger soundbox mode</li>
       <li>Live USDC test on testnet</li>
       <li>A hosted version of the counter</li>
     </ul></div>

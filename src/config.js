@@ -13,6 +13,10 @@ export function loadConfig(overrides = {}) {
     networkPassphrase: Networks.TESTNET,
     explorerTxUrl: 'https://stellar.expert/explorer/testnet/tx/',
     dataFile: 'data/db.json',
+    sorobanRpcUrl: (env.SOROBAN_RPC_URL || 'https://soroban-testnet.stellar.org').replace(/\/+$/, ''),
+    contractId: (env.CONTRACT_ID || '').trim(),
+    registrarSecret: (env.REGISTRAR_SECRET || '').trim(),
+    explorerContractUrl: 'https://stellar.expert/explorer/testnet/contract/',
     ...overrides,
   };
   cfg.sellerValid = StrKey.isValidEd25519PublicKey(cfg.sellerPublicKey);

@@ -11,7 +11,7 @@ import { HorizonError } from './horizon.js';
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const HASH_RE = /^[a-f0-9]{64}$/i;
 
-export function createApp({ config, db, horizon, now = () => Date.now() }) {
+export function createApp({ config, db, horizon, chain = { enabled: false }, now = () => Date.now() }) {
   const app = express();
   app.use(express.json({ limit: '10kb' }));
   app.use(express.static(publicDir));
@@ -30,12 +30,37 @@ export function createApp({ config, db, horizon, now = () => Date.now() }) {
     next();
   };
 
-  const publicOrder = (o) => ({ ...o, explorerUrl: o.txHash ? config.explorerTxUrl + o.txHash : null });
+  const publicOrder = (o) => ({
+    ...o,
+    explorerUrl: o.txHash ? config.explorerTxUrl + o.txHash : null,
+    onchain: o.onchain
+      ? { ...o.onchain, explorerUrl: o.onchain.txHash ? config.explorerTxUrl + o.onchain.txHash : null }
+      : null,
+  });
+
+  // On-chain recording runs in the background. It never changes whether the order is paid.
+  const inflight = new Set();
+  function recordOnChain(order) {
+    if (!chain.enabled || inflight.has(order.id)) return;
+    inflight.add(order.id);
+    const attempts = (order.onchain?.attempts || 0) + 1;
+    order.onchain = { status: 'pending', attempts };
+    db.save();
+    chain.record(order)
+      .then((r) => { order.onchain = { status: 'recorded', txHash: r.txHash, attempts }; })
+      .catch((err) => { order.onchain = { status: 'failed', error: err.message, attempts }; })
+      .finally(() => { inflight.delete(order.id); db.save(); });
+  }
 
   app.get('/api/config', (req, res) => {
     res.json({
       sellerConfigured: config.sellerValid,
       seller: config.sellerValid ? config.sellerPublicKey : null,
+      onchain: {
+        enabled: Boolean(chain.enabled),
+        contractId: chain.enabled ? chain.contractId : null,
+        contractUrl: chain.enabled ? config.explorerContractUrl + chain.contractId : null,
+      },
       network: 'Stellar Testnet',
       assets: Object.keys(assets),
       orderTtlMinutes: config.orderTtlMinutes,
@@ -113,10 +138,18 @@ export function createApp({ config, db, horizon, now = () => Date.now() }) {
           order.received = result.received;
           order.overpaid = result.overpaid;
           db.state.claims[result.txHash] = order.id;
+          db.save();
+          recordOnChain(order);
         } else if (result.status === 'expired') {
           order.status = 'expired';
         }
         db.save();
+      } else if (order.status === 'paid' && chain.enabled && !inflight.has(order.id)) {
+        // After a restart, or a temporary network problem, try the on-chain record again (max 3 tries).
+        const oc = order.onchain;
+        if (oc && (oc.status === 'pending' || (oc.status === 'failed' && (oc.attempts || 0) < 3))) {
+          recordOnChain(order);
+        }
       }
       res.json({ order: publicOrder(order) });
     } catch (err) {
