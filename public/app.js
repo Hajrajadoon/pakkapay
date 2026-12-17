@@ -22,20 +22,13 @@ function fmtAmount(order) {
   return `${Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: 7 }) : order.amount} ${order.asset.code}`;
 }
 
-function urduVoice() {
+function findVoice(prefix, namePattern) {
   if (!('speechSynthesis' in window)) return null;
-  return window.speechSynthesis.getVoices().find((v) => /^ur([-_]|$)/i.test(v.lang)) || null;
+  const re = new RegExp(`^${prefix}([-_]|$)`, 'i');
+  return window.speechSynthesis.getVoices().find((v) => re.test(v.lang) || namePattern.test(v.name)) || null;
 }
-
-function updateVoiceNote() {
-  const note = $('voice-note');
-  if (state.lang === 'ur' && !urduVoice()) {
-    note.hidden = false;
-    note.textContent = 'No Urdu voice found on this computer, so the spoken message will be in English. The Urdu text still appears on the screen. If your system offers an Urdu voice, add it in Windows Settings > Time & language > Speech.';
-  } else {
-    note.hidden = true;
-  }
-}
+const urduVoice = () => findVoice('ur', /urdu|اردو|uzma|asad/i);
+const hindiVoice = () => findVoice('hi', /hindi|हिन्दी/i);
 
 function speak(text, lang, voice) {
   if (!$('sound').checked || !('speechSynthesis' in window)) return;
@@ -48,15 +41,24 @@ function speak(text, lang, voice) {
   } catch { /* speech is optional */ }
 }
 
+// Order of preference when Urdu is chosen: an Urdu voice, then a Hindi voice (spoken Urdu and
+// Hindi are the same for this phrase), then English.
 function speakReceived(order) {
   const amount = Number(order.received).toString();
   const code = order.asset.code;
-  const voice = state.lang === 'ur' ? urduVoice() : null;
-  if (voice) {
-    speak(`ادائیگی موصول ہو گئی۔ ${amount} ${code === 'XLM' ? 'لومنز' : 'ڈالر'}`, 'ur-PK', voice);
-  } else {
-    speak(`Payment received. ${amount} ${code === 'XLM' ? 'lumens' : code}.`, 'en-US', null);
+  if (state.lang === 'ur') {
+    const ur = urduVoice();
+    if (ur) {
+      speak(`ادائیگی موصول ہو گئی۔ ${amount} ${code === 'XLM' ? 'لومنز' : 'ڈالر'}`, ur.lang || 'ur-PK', ur);
+      return;
+    }
+    const hi = hindiVoice();
+    if (hi) {
+      speak(`पैसे मिल गए। ${amount} ${code === 'XLM' ? 'लूमेन्स' : 'डॉलर'}`, hi.lang || 'hi-IN', hi);
+      return;
+    }
   }
+  speak(`Payment received. ${amount} ${code === 'XLM' ? 'lumens' : code}.`, 'en-US', null);
 }
 
 const URDU = {
@@ -294,11 +296,9 @@ async function init() {
   $('voice-lang').addEventListener('change', (e) => {
     state.lang = e.target.value === 'ur' ? 'ur' : 'en';
     try { localStorage.setItem('pakka.lang', state.lang); } catch { /* ignore */ }
-    updateVoiceNote();
     if (state.order) renderOrder(state.order);
   });
-  if ('speechSynthesis' in window) window.speechSynthesis.addEventListener('voiceschanged', updateVoiceNote);
-  updateVoiceNote();
+  $('voice-test').addEventListener('click', () => speakReceived({ received: '5', asset: { code: 'XLM' } }));
   $('create').addEventListener('click', createOrder);
   $('amount').addEventListener('keydown', (e) => { if (e.key === 'Enter') createOrder(); });
   $('new-sale').addEventListener('click', () => { showIdle(); $('amount').value = ''; $('amount').focus(); });

@@ -87,7 +87,7 @@ Everything runs on your own computer with Node.js. The server only reads public 
 |---|---|---|
 | **Website** (explainer + simulated counter) | GitHub Pages | [hajrajadoon.github.io/pakkapay](https://hajrajadoon.github.io/pakkapay/) |
 | **Counter app** | Your own computer (no server needed) | `npm start` → `http://localhost:3000` |
-| **Smart contract** (PakkaPay Ledger) | Stellar testnet | [`CONTRACT_ID_PENDING`](https://stellar.expert/explorer/testnet/contract/CONTRACT_ID_PENDING) |
+| **Smart contract** (PakkaPay Ledger) | Stellar testnet | [`CBEY67DWMKM5J5XSAHRJPP2DHJIW7Z4YCR62J66TKDL3STYJZITID4V3`](https://stellar.expert/explorer/testnet/contract/CBEY67DWMKM5J5XSAHRJPP2DHJIW7Z4YCR62J66TKDL3STYJZITID4V3) |
 | **Source code** | GitHub | [github.com/Hajrajadoon/pakkapay](https://github.com/Hajrajadoon/pakkapay) |
 | **Demo video** | YouTube | *added at submission* |
 
@@ -151,7 +151,7 @@ Order `PKP-6068801A` stayed unpaid through the two bad payments and turned green
 - **⛓️ Real payment detection:** reads the seller's payments from Stellar Horizon; no private key needed.
 - **🛡️ Strict matching:** memo, asset and issuer, amount at least the price, payment time, replay protection, failed transactions ignored.
 - **🟢 / 🔴 Truthful screen:** waiting, received, rejected with reason, or expired.
-- **🔊 Voice announcement:** the browser speaks "Payment received" in English, or in Urdu if your computer has an Urdu voice. The Urdu words (ادائیگی موصول ہو گئی) always appear on the screen when Urdu is chosen.
+- **🔊 Voice announcement:** the browser speaks "Payment received" in English, or in Urdu using an Urdu voice (or a Hindi voice as a fallback) if the browser has one. The Urdu words (ادائیگی موصول ہو گئی) always appear on the screen when Urdu is chosen.
 - **📜 On-chain receipts:** a Soroban contract records each confirmed payment once; an order or a payment can never be recorded twice.
 - **🧾 Receipt check:** classifies a pasted transaction ID as fake, failed, paid-someone-else, already used, genuine or unmatched.
 - **🧪 Cheat-mode demo buyer:** `npm run pay -- --cheat underpay | wrongmemo | wrongwallet` proves each rejection live.
@@ -536,7 +536,7 @@ npm test
 - **USDC** is implemented and unit-tested, but has not been tried live yet; XLM is the demonstrated path.
 - The automated tests use a **simulated** network; the live Stellar path was verified by hand (see the proof table).
 - Orders are stored in a **local file**, so the counter is single-device.
-- Urdu **speech** needs an Urdu voice installed on the computer; without one the spoken message is English, and the Urdu text still shows on screen.
+- Urdu **speech** depends on the voices in the browser: it uses an Urdu voice if there is one, otherwise a Hindi voice (the same spoken words), otherwise English. The Urdu text always shows on screen. Microsoft Edge usually has Urdu voices.
 - The contract is a **receipt registry** written by a trusted registrar; it does not hold or route the payment itself.
 - Wallet support for scanning SEP-0007 links varies; **Pay by hand** is the fallback.
 
