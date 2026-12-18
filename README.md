@@ -95,7 +95,7 @@ Everything runs on your own computer with Node.js. The server only reads public 
 |---|---|
 | **Network** | Stellar testnet |
 | **Data source** | Horizon API: `https://horizon-testnet.stellar.org` · Soroban RPC: `https://soroban-testnet.stellar.org` |
-| **Seller wallet used in the demo** | [`GCCTLM…3MEEBE`](https://stellar.expert/explorer/testnet/account/GCCTLMKTEM36WOFT4ERIQXPPG4IPPHNMZNJTXSZXU35CA66MKP3MEEBE) |
+| **Seller wallets used in the demo** | [`GCCTLM…3MEEBE`](https://stellar.expert/explorer/testnet/account/GCCTLMKTEM36WOFT4ERIQXPPG4IPPHNMZNJTXSZXU35CA66MKP3MEEBE) (XLM runs, 15–17 Dec) · [`GDMH…TFOC`](https://stellar.expert/explorer/testnet/account/GDMHQ2SSEXTVEABJQY5L2ZTFEBKG6VCSFN4KXDEENWJF5E44CGCLTFOC) (PKRC demo seller, 17 Dec) |
 
 The website's counter is a **browser simulation** so anyone can try the idea without setup. The real checks run in the Node app against Stellar, and the proof below was produced by that app.
 
@@ -115,6 +115,8 @@ These were made on **15 and 17 December 2026**, during the hackathon, with the b
 | 4 | `PKP-6068801A` | Paid 6 XLM with the right memo | ✅ accepted | [`92c9789d…a4f2a`](https://stellar.expert/explorer/testnet/tx/92c9789da5031571eccdbbf20a3a339a2b36f6864a236845432e647bea5a4f2a) |
 
 Order `PKP-6068801A` stayed unpaid through the two bad payments and turned green only on the third, correct one.
+
+**PKRC payment (17 December 2026).** Order `PKP-A537C8C8` (Rs 1,500) was paid with **1,500 PKRC** (a testnet play token, issuer [`GAN4…ALFM`](https://stellar.expert/explorer/testnet/asset/PKRC-GAN4RFZQT3DFCA2E4SJLJCRFNONMHOLETS7IKHTHTYJEFXTOTAHHALFM)) to the demo seller `GDMH…TFOC`: [`db414546…f59aa7`](https://stellar.expert/explorer/testnet/tx/db414546e6ebda3478b6ce51c61b49a06e7fd2da67c37dace89add753af59aa7). The memo is the order ID, `PKP-A537C8C8`.
 
 **On-chain receipt (17 December 2026).** Order `PKP-82A25E63` was paid with 5 XLM ([`7e805101…03cde`](https://stellar.expert/explorer/testnet/tx/7e805101998db96030dffcd2ce6fe57db521f750fd9652f257ff73985c703cde)). The counter then called the contract, which stored the receipt: [`38e933f6…3a269`](https://stellar.expert/explorer/testnet/tx/38e933f6b4de6dbd5e30068baa613cb9b7d3a6ee19d9045cab8148c2fb53a269) is the `record_payment("PKP-82A25E63", …, 50000000, "XLM")` call, visible on the [contract page](https://stellar.expert/explorer/testnet/contract/CBEY67DWMKM5J5XSAHRJPP2DHJIW7Z4YCR62J66TKDL3STYJZITID4V3). The contract was created on 17 December 2026 at 06:59 UTC by the GitHub Actions deploy workflow, with the registrar `GA2HS2WK…E7BOF` as its admin.
 
@@ -444,6 +446,21 @@ pakkapay/
 
 ## Getting Started
 
+### Quick start (no wallet needed, about 3 minutes)
+
+For judges and first-time users. Needs Node.js 20+.
+
+```powershell
+git clone https://github.com/Hajrajadoon/pakkapay.git
+cd pakkapay
+npm install
+npm run quickstart      # creates and funds a testnet seller and a demo buyer (free play money)
+npm start               # http://localhost:3000
+```
+
+Open http://localhost:3000, enter an amount, click **Show payment code**, then in a **second terminal** run `npm run pay`. The screen turns green. `npm run pay -- --cheat underpay` shows a rejection.
+
+
 ### Prerequisites
 
 - **Node.js 20+** and **Git**
@@ -562,7 +579,7 @@ npm test
 
 - Runs on **testnet** with play money; mainnet is not enabled.
 - Only plain `payment` operations are recognised, not path payments.
-- **USDC** and **PKRC** are implemented and unit-tested, but have not been shown live in the proof table yet; XLM is the demonstrated path.
+- **USDC** is implemented and unit-tested but has not been shown live in the proof table yet. **PKRC** was shown live with a testnet play token; XLM is the main demonstrated path.
 - The real **PKRC** is on Stellar **mainnet** and, per its issuer, in an early beta phase. On testnet PakkaPay uses a play token with the same code.
 - The automated tests use a **simulated** network; the live Stellar path was verified by hand (see the proof table).
 - Orders are stored in a **local file**, so the counter is single-device.
@@ -643,7 +660,8 @@ The website's counter is a browser **simulation** to explain the idea. The real 
 - [x] Contract **deployed and verified on testnet**, with a first on-chain receipt
 - [x] **PKRC** (rupee stablecoin) supported, with a play token on testnet
 - [ ] Larger soundbox mode
-- [ ] **Live USDC and PKRC runs** added to the proof table
+- [x] **Live PKRC run** in the proof table (17 Dec)
+- [ ] **Live USDC run** in the proof table
 - [ ] **Hosted version** of the counter
 - [ ] Payments that pass **through** the contract (exact amount enforced on-chain)
 - [ ] Path-payment support and a mainnet option
