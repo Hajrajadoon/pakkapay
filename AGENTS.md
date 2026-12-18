@@ -4,11 +4,11 @@ Needs Node.js 20 or newer. Everything runs on Stellar **testnet** with free play
 
 ```
 npm install
-npm run quickstart     # creates and funds a testnet seller + a demo buyer, writes .env
+npm run quickstart     # creates and funds a testnet seller, a demo buyer and a test PKRC rupee token; writes .env
 npm start              # counter at http://localhost:3000
 ```
 
-Then open http://localhost:3000, enter an amount, click "Show payment code".
+Then open http://localhost:3000, choose XLM or PKRC, enter an amount, click "Show payment code".
 In a second terminal:
 
 ```

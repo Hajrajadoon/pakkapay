@@ -148,3 +148,6 @@ code { background: #dfe8da; padding: 1px 6px; border-radius: 6px; font-size: .9e
 .test-voice { font: inherit; font-size: 14px; padding: 2px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--deep); font-weight: 600; cursor: pointer; }
 .test-voice:hover { border-color: var(--deep2); }
 .hint.warn { color: #7a5200; background: #fdebc4; border-left: 5px solid var(--wait); padding: 8px 10px; border-radius: 8px; font-weight: 600; word-break: break-all; }
+
+/* An element with the hidden attribute must stay hidden, even if a class sets its display. */
+[hidden] { display: none !important; }

@@ -18,7 +18,7 @@
     "buyer:usdc": "node scripts/buyer-usdc.js",
     "pkrc:setup": "node scripts/pkrc-setup.js",
     "seller:demo": "node scripts/seller-demo.js",
-    "quickstart": "node scripts/seller-demo.js && node scripts/create-buyer.js"
+    "quickstart": "node scripts/seller-demo.js && node scripts/create-buyer.js && node scripts/pkrc-setup.js && node scripts/seller-demo.js && node scripts/quickstart-done.js"
   },
   "license": "MIT",
   "dependencies": {

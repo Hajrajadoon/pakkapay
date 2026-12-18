@@ -454,11 +454,13 @@ For judges and first-time users. Needs Node.js 20+.
 git clone https://github.com/Hajrajadoon/pakkapay.git
 cd pakkapay
 npm install
-npm run quickstart      # creates and funds a testnet seller and a demo buyer (free play money)
+npm run quickstart      # creates a funded testnet seller, a demo buyer and a test PKRC rupee token (free play money)
 npm start               # http://localhost:3000
 ```
 
-Open http://localhost:3000, enter an amount, click **Show payment code**, then in a **second terminal** run `npm run pay`. The screen turns green. `npm run pay -- --cheat underpay` shows a rejection.
+Open http://localhost:3000, choose **XLM** or **PKRC**, enter an amount, click **Show payment code**, then in a **second terminal** run `npm run pay`. The screen turns green. `npm run pay -- --cheat underpay` shows a rejection.
+
+On-chain receipts need the registrar key of the deployed contract, so they are **off in a fresh clone**; the [proof section](#proof-real-transactions-on-stellar-testnet) links the real ones.
 
 
 ### Prerequisites
