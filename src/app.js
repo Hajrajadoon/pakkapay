@@ -32,11 +32,18 @@ export function createApp({ config, db, horizon, chain = { enabled: false }, now
     next();
   };
 
+  // Two links per transaction: the Stellar Expert page, and the raw record straight from Horizon.
+  // Expert can lag behind the network, the raw record is always the network's own answer.
+  const rawUrl = (hash) => `${config.horizonUrl}/transactions/${hash}`;
   const publicOrder = (o) => ({
     ...o,
     explorerUrl: o.txHash ? config.explorerTxUrl + o.txHash : null,
+    rawUrl: o.txHash ? rawUrl(o.txHash) : null,
     onchain: o.onchain
-      ? { ...o.onchain, explorerUrl: o.onchain.txHash ? config.explorerTxUrl + o.onchain.txHash : null }
+      ? {
+        ...o.onchain,
+        explorerUrl: o.onchain.txHash ? config.explorerTxUrl + o.onchain.txHash : null,
+      }
       : null,
   });
 

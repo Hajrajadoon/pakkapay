@@ -141,6 +141,9 @@ function renderOrder(order, qr) {
   const link = $('tx-link');
   link.hidden = !order.explorerUrl;
   if (order.explorerUrl) link.href = order.explorerUrl;
+  const raw = $('tx-raw');
+  raw.hidden = !order.rawUrl;
+  if (order.rawUrl) raw.href = order.rawUrl;
   $('new-sale').hidden = order.status === 'pending';
 
   renderOnchain(order);

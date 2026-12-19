@@ -151,3 +151,4 @@ code { background: #dfe8da; padding: 1px 6px; border-radius: 6px; font-size: .9e
 
 /* An element with the hidden attribute must stay hidden, even if a class sets its display. */
 [hidden] { display: none !important; }
+.tx-raw { display: block; margin-top: 4px; font-size: 13px; color: inherit; opacity: .8; }

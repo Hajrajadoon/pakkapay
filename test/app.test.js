@@ -51,6 +51,7 @@ test('full flow: create order, nothing yet, then a real payment turns it paid, a
     got = await s.call('GET', '/api/orders/' + o.id);
     assert.equal(got.body.order.status, 'paid');
     assert.ok(got.body.order.explorerUrl.endsWith('a'.repeat(64)));
+    assert.ok(got.body.order.rawUrl.endsWith('/transactions/' + 'a'.repeat(64)));
 
     // The same transaction cannot pay a second order (different memo anyway, plus the claim is recorded).
     assert.equal(s.db.state.claims['a'.repeat(64)], o.id);

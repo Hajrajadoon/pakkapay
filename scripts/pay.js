@@ -8,6 +8,7 @@ import { Horizon, Keypair, Networks } from '@stellar/stellar-sdk';
 import { loadConfig } from '../src/config.js';
 import { buildPaymentTransaction } from '../src/buyer.js';
 import { toStroops, fromStroops } from '../src/amount.js';
+import { sellerMismatchWarning, trustlineProblem } from '../src/diagnose.js';
 
 const config = loadConfig();
 const args = process.argv.slice(2);
@@ -39,6 +40,9 @@ if (!order) {
   process.exit(1);
 }
 
+const mismatch = sellerMismatchWarning(order.seller, config.sellerPublicKey);
+if (mismatch) console.warn(mismatch + '\n');
+
 let amount = order.amount;
 let memo = order.memo;
 let destination = order.seller;
@@ -65,11 +69,12 @@ try {
 
 if (payAsset.issuer) {
   const setup = payAsset.code === 'PKRC' ? 'npm run pkrc:setup' : 'npm run buyer:usdc';
-  const bal = account.balances.find((b) => b.asset_code === payAsset.code && b.asset_issuer === payAsset.issuer);
-  if (!bal) {
-    console.error(`The demo buyer has no ${payAsset.code} trustline yet. Run: ${setup}`);
+  const problem = trustlineProblem(payAsset, account.balances, setup);
+  if (problem) {
+    console.error(problem);
     process.exit(1);
   }
+  const bal = account.balances.find((b) => b.asset_code === payAsset.code && b.asset_issuer === payAsset.issuer);
   if (toStroops(bal.balance) < toStroops(amount)) {
     console.error(`The demo buyer has only ${bal.balance} ${payAsset.code} but needs ${amount}. ${payAsset.code === 'USDC' ? 'Fund it with test USDC (see the README).' : 'Run: ' + setup}`);
     process.exit(1);
